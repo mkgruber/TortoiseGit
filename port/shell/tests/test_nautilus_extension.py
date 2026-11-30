@@ -12,6 +12,8 @@ import subprocess
 import pytest
 
 from conftest import (
+    EXPECTED_CLONE_COMMAND,
+    EXPECTED_CLONE_LABEL,
     EXPECTED_COMMANDS,
     EXPECTED_LABELS,
     FakeMenuItem,
@@ -37,7 +39,10 @@ class TestMenuConstruction:
 
     def test_menu_shown_in_worktree(self, extension, git_repo, fake_app):
         provider = extension.TortoiseGitMenuProvider()
-        items = provider.get_file_items([make_file_info(git_repo)])
+        # A single file selection: every entry is enabled (rename requires
+        # exactly one file, Wave B).
+        items = provider.get_file_items(
+            [make_file_info(git_repo / "hello.txt")])
         assert len(items) == 1
         parent = items[0]
         assert isinstance(parent, FakeMenuItem)
@@ -83,7 +88,7 @@ class TestMenuConstruction:
         selected_file = git_repo / "hello.txt"
         items = provider.get_file_items([make_file_info(selected_file)])
         assert len(items) == 1
-        child = command_items(items[0])[1]  # Commit...
+        child = command_items(items[0])[0]  # Commit...
         child.activate()
         argv = fake_app.wait_for(1)[0]
         assert argv == ["--command", "commit", "--path", str(git_repo)]
@@ -129,8 +134,9 @@ class TestLaunch:
             child.activate()
         argvs = fake_app.wait_for(len(EXPECTED_COMMANDS))
         assert len(argvs) == len(EXPECTED_COMMANDS)
-        # The five launches run concurrently as detached processes, so do
-        # not rely on the recording order -- compare as a set.
+        # The launches run concurrently as detached processes, so do not
+        # rely on the recording order -- compare as a set.  A directory
+        # selection carries no rename/ignore prefill (section 5.1).
         assert {tuple(argv) for argv in argvs} == {
             ("--command", command, "--path", str(git_repo))
             for command in EXPECTED_COMMANDS}
@@ -149,7 +155,7 @@ class TestLaunch:
     def test_launch_uses_detached_popen(self, extension, git_repo, fake_app):
         provider = extension.TortoiseGitMenuProvider()
         parent = provider.get_file_items([make_file_info(git_repo)])[0]
-        command_items(parent)[1].activate()  # Commit...
+        command_items(parent)[0].activate()  # Commit...
         argv = fake_app.wait_for(1)[0]
         assert argv[0] == "--command"
 
@@ -216,3 +222,168 @@ class TestModuleContract:
 
     def test_module_version(self, extension):
         assert extension.__version__ == "0.1.0"
+
+
+class TestWaveBMenu:
+    """The twelve Wave A app commands (ROADMAP-PHASE2.md section 5.1) in the
+    submenu, the Clone menu for non-worktree backgrounds, and the
+    rename/ignore file-selection handling."""
+
+    def test_worktree_menu_has_all_wave_b_commands(self, extension, git_repo,
+                                                   fake_app):
+        provider = extension.TortoiseGitMenuProvider()
+        # A single file selection: all twelve new commands are present, in
+        # the shared display order, enabled, with one handler each and the
+        # themed icon (rename is enabled only for single-file selections).
+        parent = provider.get_file_items(
+            [make_file_info(git_repo / "hello.txt")])[0]
+        children = command_items(parent)
+        for command in ("switch", "merge", "rebase", "revert", "cleanup",
+                        "resolve", "tag", "stash", "rename", "ignore",
+                        "export"):
+            assert command in EXPECTED_COMMANDS
+            child = children[EXPECTED_COMMANDS.index(command)]
+            assert child.name == "TortoiseGit::" + command
+            assert child.sensitive is True
+            assert child.icon == "tortoisegit"
+            assert len(child.handlers) == 1
+
+    def test_labels_match_cli_contract(self, extension):
+        # The user-visible labels, incl. upstream-flavored spellings.
+        labels = dict(extension.COMMANDS)
+        assert labels["switch"] == "Switch/Checkout..."
+        assert labels["tag"] == "Tag..."
+        assert labels["stash"] == "Stash..."
+        assert labels["cleanup"] == "Cleanup"
+        assert [label for _, label in extension.COMMANDS] == EXPECTED_LABELS
+
+    def test_clone_not_offered_inside_worktree(self, extension, git_repo,
+                                                fake_app):
+        provider = extension.TortoiseGitMenuProvider()
+        names = [c.name for c in command_items(
+            provider.get_file_items([make_file_info(git_repo)])[0])]
+        assert "TortoiseGit::clone" not in names
+        names = [c.name for c in command_items(
+            provider.get_background_items(make_file_info(git_repo))[0])]
+        assert "TortoiseGit::clone" not in names
+
+    def test_clone_menu_on_non_worktree_background(self, extension, tmp_path,
+                                                    fake_app):
+        plain = tmp_path / "plain"
+        plain.mkdir()
+        provider = extension.TortoiseGitMenuProvider()
+        items = provider.get_background_items(make_file_info(plain))
+        assert len(items) == 1
+        children = command_items(items[0])
+        assert [c.name for c in children] == [
+            "TortoiseGit::" + EXPECTED_CLONE_COMMAND, "TortoiseGit::about"]
+        assert [c.label for c in children] == [EXPECTED_CLONE_LABEL, "About"]
+        for child in children:
+            assert child.sensitive is True
+        # Clone launches against the clicked directory (the clone target),
+        # not against a worktree.
+        children[0].activate()
+        argv = fake_app.wait_for(1)[0]
+        assert argv == ["--command", "clone", "--path", str(plain)]
+
+    def test_clone_menu_disabled_when_app_missing(self, extension, tmp_path,
+                                                  app_missing):
+        plain = tmp_path / "plain"
+        plain.mkdir()
+        provider = extension.TortoiseGitMenuProvider()
+        children = command_items(
+            provider.get_background_items(make_file_info(plain))[0])
+        assert len(children) == 2
+        for child in children:
+            assert child.sensitive is False
+            assert "not found on PATH" in child.tip
+
+    def test_no_menu_for_file_selection_outside_worktree(self, extension,
+                                                         tmp_path, fake_app):
+        # Clone is a background-only entry (upstream shows Clone on the
+        # folder background); selecting a plain file shows nothing.
+        plain = tmp_path / "plain"
+        plain.mkdir()
+        provider = extension.TortoiseGitMenuProvider()
+        assert provider.get_file_items([make_file_info(plain)]) == []
+
+    def test_background_menu_in_worktree_matches_file_menu(
+            self, extension, git_repo, fake_app):
+        provider = extension.TortoiseGitMenuProvider()
+        file_children = command_items(
+            provider.get_file_items([make_file_info(git_repo)])[0])
+        bg_children = command_items(
+            provider.get_background_items(make_file_info(git_repo))[0])
+        assert [c.name for c in bg_children] == [c.name for c in file_children]
+
+    def test_rename_enabled_only_for_single_file_selection(
+            self, extension, git_repo, fake_app):
+        provider = extension.TortoiseGitMenuProvider()
+        rename_index = EXPECTED_COMMANDS.index("rename")
+        # Directory selection: rename visible but disabled.
+        children = command_items(
+            provider.get_file_items([make_file_info(git_repo)])[0])
+        assert children[rename_index].sensitive is False
+        # Background selection (a folder): disabled as well.
+        children = command_items(
+            provider.get_background_items(make_file_info(git_repo))[0])
+        assert children[rename_index].sensitive is False
+        # Single file selection: enabled.
+        children = command_items(
+            provider.get_file_items(
+                [make_file_info(git_repo / "hello.txt")])[0])
+        assert children[rename_index].sensitive is True
+
+    def test_rename_and_ignore_prefill_file_selection(self, extension,
+                                                      git_repo, fake_app):
+        provider = extension.TortoiseGitMenuProvider()
+        parent = provider.get_file_items(
+            [make_file_info(git_repo / "hello.txt")])[0]
+        children = command_items(parent)
+        rename_child = children[EXPECTED_COMMANDS.index("rename")]
+        ignore_child = children[EXPECTED_COMMANDS.index("ignore")]
+        rename_child.activate()
+        ignore_child.activate()
+        argvs = fake_app.wait_for(2)
+        # Section 5.1 prefill flags carry the selected file (repo-relative).
+        assert sorted(argvs) == [
+            ["--command", "ignore", "--path", str(git_repo),
+             "--pattern", "hello.txt"],
+            ["--command", "rename", "--path", str(git_repo),
+             "--from", "hello.txt"],
+        ]
+
+    def test_ignore_enabled_without_file_selection(self, extension, git_repo,
+                                                   fake_app):
+        # Ignore also accepts patterns typed in the dialog; without a file
+        # selection it stays enabled and launches without a prefill.
+        provider = extension.TortoiseGitMenuProvider()
+        children = command_items(
+            provider.get_file_items([make_file_info(git_repo)])[0])
+        ignore_child = children[EXPECTED_COMMANDS.index("ignore")]
+        assert ignore_child.sensitive is True
+        ignore_child.activate()
+        argv = fake_app.wait_for(1)[0]
+        assert argv == ["--command", "ignore", "--path", str(git_repo)]
+
+    def test_rename_disabled_for_multi_selection(self, extension, git_repo,
+                                                  fake_app):
+        provider = extension.TortoiseGitMenuProvider()
+        children = command_items(provider.get_file_items([
+            make_file_info(git_repo / "hello.txt"),
+            make_file_info(git_repo),
+        ])[0])
+        assert children[EXPECTED_COMMANDS.index("rename")].sensitive is False
+
+    def test_new_command_tips(self, extension):
+        provider = extension.TortoiseGitMenuProvider()
+        # Every wave B command has a real tooltip (no generic fallback).
+        for command in ("switch", "merge", "rebase", "revert", "cleanup",
+                        "resolve", "tag", "stash", "rename", "ignore",
+                        "export", "clone"):
+            assert provider._tip(command, True) != \
+                "Run tortoisegit " + command
+        assert "branch" in provider._tip("switch", True)
+        assert "stash" in provider._tip("stash", True).lower()
+        # The app-missing suffix is kept for the new commands as well.
+        assert "not found on PATH" in provider._tip("rebase", False)
