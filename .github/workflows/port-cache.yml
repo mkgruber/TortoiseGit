@@ -1,0 +1,73 @@
+# TortoiseGit cross-platform port — CI for the status cache (Agent 7)
+# See PORTING.md §7-8 and TESTENV.md §3 for the shared conventions.
+#
+# Builds port/core (from master, same checkout) as a subproject of the
+# port/cache standalone CMake project, runs the Catch2 suite, then the
+# shell-level integration script and the documented benchmark.
+
+name: port-cache
+
+on:
+  pull_request:
+    paths:
+      - "port/cache/**"
+      - "port/core/**"
+      - ".github/workflows/port-cache.yml"
+  push:
+    branches:
+      - "port/**"
+    paths:
+      - "port/cache/**"
+      - "port/core/**"
+      - ".github/workflows/port-cache.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.compiler }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang cmake ninja-build pkg-config libgit2-dev catch2 git python3
+
+      - name: Configure
+        run: |
+          cmake -S port/cache -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=${{ matrix.compiler == 'gcc' && 'g++' || 'clang++' }} \
+            -DTGITCACHE_BUILD_TESTS=ON \
+            -DTGITCACHE_BUILD_CORE_CLI=ON
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      - name: Test (Catch2)
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Integration script (daemon lifecycle + porcelain equivalence)
+        run: TGITCACHE_BIN_DIR="$PWD/build" bash port/cache/scripts/integration.sh
+
+      - name: Benchmark (cold vs warm latency + idle CPU)
+        run: TGITCACHE_BIN_DIR="$PWD/build" bash port/cache/scripts/benchmark.sh
+
+      - name: Upload build/test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: port-cache-logs-${{ matrix.compiler }}
+          path: |
+            build/CMakeCache.txt
+            build/Testing/
+          if-no-files-found: warn

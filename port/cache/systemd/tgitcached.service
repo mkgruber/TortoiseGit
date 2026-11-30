@@ -1,0 +1,30 @@
+# TortoiseGit cross-platform port — status cache (libtgitcache)
+#
+# Optional systemd user unit for the status cache daemon (tgitcached).
+# There is NO hard systemd dependency: the daemon also auto-starts on
+# demand whenever `tgitcache` is invoked (see port/cache/README.md).
+#
+# Install into ~/.config/systemd/user/, adjust ExecStart to the absolute
+# path of the tgitcached binary if it is not in a standard PATH location,
+# then:
+#
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now tgitcached.service
+#   journalctl --user -u tgitcached -f      # stderr goes here (use --log -)
+
+[Unit]
+Description=TortoiseGit status cache daemon
+Documentation=https://github.com/mkgruber/TortoiseGit/blob/master/port/cache/README.md
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/tgitcached
+Restart=on-failure
+# Socket under $XDG_RUNTIME_DIR (systemd user session guarantees it):
+#   $XDG_RUNTIME_DIR/tgitcache/daemon.sock
+# Registry + log under $XDG_STATE_HOME:
+#   $XDG_STATE_HOME/tgitcache/registry.json
+#   $XDG_STATE_HOME/tgitcache/daemon.log
+
+[Install]
+WantedBy=default.target
