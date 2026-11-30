@@ -5,6 +5,9 @@ set(TGITAPP_SOURCES
     commithistory.cpp
     gitservice.cpp
     toollauncher.cpp
+    bugtraq.cpp
+    apptranslations.cpp
+    hookscatalog.cpp
     GraphDelegate.cpp
     models/StatusModel.cpp
     models/LogModel.cpp
@@ -35,6 +38,9 @@ set(TGITAPP_HEADERS
     commithistory.h
     gitservice.h
     toollauncher.h
+    bugtraq.h
+    apptranslations.h
+    hookscatalog.h
     GraphDelegate.h
     models/StatusModel.h
     models/LogModel.h

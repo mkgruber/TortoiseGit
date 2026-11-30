@@ -749,8 +749,9 @@ void tst_Dialogs2::settingsExternalToolsTab()
         SettingsDialog dialog(&git);
         auto *tabs = dialog.findChild<QTabWidget *>(QStringLiteral("tabs"));
         QVERIFY(tabs);
-        QCOMPARE(tabs->count(), 3);   // General, External tools, Advanced
+        QCOMPARE(tabs->count(), 4);   // General, External tools, Hooks, Advanced
         QCOMPARE(tabs->tabText(1), QStringLiteral("External tools"));
+        QCOMPARE(tabs->tabText(2), QStringLiteral("Hooks"));   // Wave C
 
         dialog.findChild<QLineEdit *>(QStringLiteral("diffToolEdit"))->setText(QStringLiteral("meld"));
         dialog.findChild<QLineEdit *>(QStringLiteral("difftoolCmdEdit"))

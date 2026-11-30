@@ -23,6 +23,14 @@ tgit_add_test(tst_launcher)
 tgit_add_test(tst_dialogs)
 tgit_add_test(tst_dialogs2)
 tgit_add_test(tst_dialogs3)
+tgit_add_test(tst_wavec)
+
+# The Wave-C i18n fixture: a one-message .qm compiled with lrelease from
+# tests/data/tortoisegit_wavec_fixture.ts (committed because the app's CI
+# has no lrelease; the .qm format is stable across Qt versions). Referenced
+# by absolute path so the test works from any runtime working directory.
+target_compile_definitions(tst_wavec PRIVATE
+    TORTOISEGIT_WAVEC_FIXTURE_QM="${CMAKE_CURRENT_SOURCE_DIR}/data/tortoisegit_wavec_fixture.qm")
 
 # Smoke test: runs the real tortoisegit binary as a child process.
 add_executable(tst_smoke tst_smoke.cpp)

@@ -23,6 +23,9 @@ port/app/
   src/cli.{h,cpp}         parser for both CLI syntaxes (incl. prefill options)
   src/gitservice.{h,cpp}  QProcess wrapper around git + output parsers
   src/toollauncher.{h,cpp} satellite tool launchers (argv contracts, startDetached)
+  src/apptranslations.{h,cpp} section-B2 catalog discovery + QTranslator install
+  src/bugtraq.{h,cpp}   bug-ID (bugtraq) config parsing and matching
+  src/hookscatalog.{h,cpp} hooks directory enumeration for the Settings tab
   src/commithistory.{h,cpp}  persistent commit-message history (last 25)
   src/models/             StatusModel, LogModel, GraphModel (QAbstractTableModel)
   src/GraphDelegate.{h,cpp}  QPainter painting of the graph column
@@ -145,7 +148,13 @@ Tests use this flag to verify the error paths without a screen.
   "View diff in TortoiseUDiff" (staged or unstaged diff per the row's staged
   toggle) and, for image files (png/jpg/jpeg/bmp/webp/gif) that exist in
   HEAD, "Compare images" (HEAD vs working tree in TortoiseIDiff) — see the
-  launchers section.
+  launchers section. Below the message editor the **bug-ID (bugtraq) row**
+  (Wave C) appears when `tortoisegit.bugtraq.url` (with `%BUGID%`) and
+  `tortoisegit.bugtraq.logregex` are configured in git config: the IDs
+  matched live over the message are shown as links into the issue tracker
+  (opened through QDesktopServices → `xdg-open`), with the resolved URL
+  preview for the first ID and an "Insert bug ID" helper; see the
+  bugtraq section for the exact matching semantics.
 - **Log** — revision table (graph placeholder, SHA, refs/tags, author, date,
   message), last 500 entries with a "Load more" button; selecting a revision
   shows the message body and changed files (`git diff-tree --name-status`);
@@ -161,12 +170,19 @@ Tests use this flag to verify the error paths without a screen.
   the combined stdout/stderr of the running git process, and exit-code
   feedback in the status line.
 - **Settings** — General tab: edit `user.name` / `user.email` via
-  `git config`; **External tools** tab (phase 2): edit `diff.tool`,
-  `difftool.<tool>.path` / `.cmd`, `merge.tool`, `mergetool.<tool>.path` /
-  `.cmd` and `mergetool.keepBackup`; every save is validated with a
-  `git config` round-trip (write, read back, compare). Advanced tab:
-  searchable table of all config entries (`git config --list`) with editing
-  of the selected value.
+  `git config` plus the **Language** combo (Wave C, see the
+  internationalization section); **External tools** tab (phase 2): edit
+  `diff.tool`, `difftool.<tool>.path` / `.cmd`, `merge.tool`,
+  `mergetool.<tool>.path` / `.cmd` and `mergetool.keepBackup`; every save
+  is validated with a `git config` round-trip (write, read back, compare).
+  **Hooks** tab (Wave C): enumerates the repository's hook scripts
+  (`.git/hooks`, or `core.hooksPath` when configured) with git's own
+  activation rules — `*.sample` files are shipped templates (inactive),
+  any other script is active only with the executable bit — a read-only
+  content view of the selection and "Open in system editor"
+  (QDesktopServices → `xdg-open`); a missing hooks directory is marked as
+  such. Advanced tab: searchable table of all config entries
+  (`git config --list`) with editing of the selected value.
 
 ### Phase 2 (working-copy & branch commands)
 
@@ -280,6 +296,54 @@ runs older than a day are swept on the next launch, because the detached
 tool's lifetime is unknown to the app. `tortoiseblame` and `tortoiseidiff`
 take plain file arguments and need no transport.
 
+### Internationalization (Wave C)
+
+The app consumes the artifacts of the `port/translations` pipeline: at
+startup — before the first dialog is created — `AppTranslations`
+(`src/apptranslations.{h,cpp}`) installs a `QTranslator` per the pipeline's
+§B2 artifact contract:
+
+- `tortoisegit_<lang>.qm` (application strings) is required for a language
+  to activate; `qtbase_<lang>.qm` (Qt's own strings) is loaded alongside
+  when present and silently skipped otherwise.
+- Load locations, in order: `$XDG_DATA_HOME/tortoisegit/translations/`,
+  every `$XDG_DATA_DIRS` entry + `tortoisegit/translations/` (the default
+  `/usr/local/share:/usr/share` covers `cmake --install --prefix /usr` and
+  `/usr/local`), plus the relocatable `<appdir>/../share/tortoisegit/
+  translations/` and `<appdir>/translations/` next to the binary.
+
+The language resolves as: `git config tortoisegit.language` (merged
+repo+global — repo-local overrides global, like every other Settings
+value) when its catalog exists, otherwise the system locale's first
+language with an available catalog; the untranslated English source is the
+fallback. The Settings → General "Language" combo enumerates the installed
+catalogs ("System default" = config unset), persists the choice into
+`tortoisegit.language` through `git config` and shows the restart hint —
+the translation is applied on the next start, matching the upstream
+TortoiseGit behavior (no live retranslation of open dialogs).
+
+### Bug-ID / bugtraq integration (Wave C)
+
+The simplified port of upstream's `IBugTraqProvider` support
+(`src/TortoiseProc/ProjectProperties.{h,cpp}`); `BugTraqConfig`
+(`src/bugtraq.{h,cpp}`) reads two git config keys:
+
+- `tortoisegit.bugtraq.url` — the tracker URL template containing the
+  `%BUGID%` placeholder (a URL without it is used as-is);
+- `tortoisegit.bugtraq.logregex` — a **single** regex; capture group 1 is
+  the bug ID (the whole match when the pattern has no group). Upstream's
+  multi-pattern logregex (two newline-separated regexes) is **out of
+  scope** for this wave, as are the provider-specific options
+  (`warnifnoissue`, number-only `checkre`, message-append templates).
+
+The commit dialog re-runs the match live over the message: matched IDs
+appear (unique, in order of first appearance) as links with the ID
+percent-encoded into the URL, opened through `QDesktopServices` →
+`xdg-open`; the resolved URL of the first ID is previewed next to them and
+"Insert bug ID" appends a typed ID to the message. The whole row is hidden
+when the feature is unconfigured — including an invalid regex, which
+disables it rather than silently mis-matching.
+
 ## Tests
 
 Qt Test + CTest, fully headless (`QT_QPA_PLATFORM=offscreen` is forced per
@@ -334,6 +398,19 @@ test; no X server or Xvfb required):
   dialog Blame/revision diff/file diff/revision-graph action, Commit dialog
   TortoiseUDiff (staged and unstaged) and Compare-images with the extracted
   HEAD image.
+- `tst_wavec` — the Wave-C features offscreen: the bugtraq regex parsing
+  matrix (capture-group/whole-match fallback, anchors, case sensitivity,
+  dedupe order, `%BUGID%` percent-encoding) and config resolution
+  (no-config/invalid-regex → hidden, live links + URL preview + insert
+  helper through the Commit dialog); the §B2 catalog discovery and
+  translator wiring with a temp dir as `XDG_DATA_HOME` (search dirs, catalog
+  listing with noise, install + retranslate round-trip against a committed
+  one-message `.qm` fixture, optional `qtbase` copy, missing-catalog
+  fallback, `tortoisegit.language` config round-trip and the Settings
+  Language combo incl. "System default" unsetting the key); and the hooks
+  catalog (sample/execute-bit detection, missing dir, `core.hooksPath`
+  override) plus the Settings Hooks tab against fixture hooks directories
+  (states, read-only content view, missing-dir marking).
 - `tst_smoke` — runs the real binary in a child process: `--version`,
   `--help` (including the phase-2 commands and `revisiongraph`), exit codes
   2 (usage), 1 (outside a work tree, headless), 2 (phase-1 command inside a

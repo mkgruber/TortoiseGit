@@ -5,8 +5,10 @@
 #include <QDir>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QInputDialog>
 #include <QItemSelectionModel>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
@@ -14,6 +16,7 @@
 #include <QSplitter>
 #include <QTableView>
 #include <QVBoxLayout>
+#include <QWidget>
 
 #include "gitservice.h"
 #include "commithistory.h"
@@ -92,6 +95,27 @@ CommitDialog::CommitDialog(GitService *git, QWidget *parent)
 
     root->addWidget(m_messageEdit);
 
+    // --- Bug-ID (bugtraq) row below the message editor (Wave C)
+    m_bugtraq = BugTraqConfig::fromGit(*m_git);
+    m_bugtraqBox = new QWidget(this);
+    m_bugtraqBox->setObjectName(QStringLiteral("bugtraqBox"));
+    auto *bugtraqRow = new QHBoxLayout(m_bugtraqBox);
+    m_bugIdLabel = new QLabel(m_bugtraqBox);
+    m_bugIdLabel->setObjectName(QStringLiteral("bugIdLabel"));
+    m_bugIdLabel->setTextFormat(Qt::RichText);
+    // QLabel's openExternalLinks dispatches through QDesktopServices, i.e.
+    // xdg-open on Linux — exactly the "open in browser" upstream offers.
+    m_bugIdLabel->setOpenExternalLinks(true);
+    m_bugUrlLabel = new QLabel(m_bugtraqBox);
+    m_bugUrlLabel->setObjectName(QStringLiteral("bugUrlLabel"));
+    m_bugUrlLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    m_insertBugIdButton = new QPushButton(tr("Insert bug ID..."), m_bugtraqBox);
+    m_insertBugIdButton->setObjectName(QStringLiteral("insertBugIdButton"));
+    bugtraqRow->addWidget(m_bugIdLabel);
+    bugtraqRow->addWidget(m_bugUrlLabel, 1);
+    bugtraqRow->addWidget(m_insertBugIdButton);
+    root->addWidget(m_bugtraqBox);
+
     auto *buttonRow = new QHBoxLayout();
     buttonRow->addWidget(m_amendCheck);
     buttonRow->addStretch(1);
@@ -106,7 +130,9 @@ CommitDialog::CommitDialog(GitService *git, QWidget *parent)
     connect(m_recentCombo, QOverload<int>::of(&QComboBox::activated), this, &CommitDialog::onRecentMessageChosen);
     connect(m_messageEdit, &QPlainTextEdit::textChanged, this, [this]() {
         m_commitButton->setEnabled(!m_messageEdit->toPlainText().trimmed().isEmpty());
+        updateBugIds();
     });
+    connect(m_insertBugIdButton, &QPushButton::clicked, this, &CommitDialog::onInsertBugIdClicked);
     connect(m_fileTable->selectionModel(), &QItemSelectionModel::selectionChanged, this, &CommitDialog::updateDiff);
     connect(m_fileTable, &QTableView::customContextMenuRequested, this, &CommitDialog::onFileContextMenu);
     connect(closeButton, &QPushButton::clicked, this, &QDialog::reject);
@@ -121,6 +147,7 @@ CommitDialog::CommitDialog(GitService *git, QWidget *parent)
 
     refreshStatus();
     updateDiff();
+    updateBugIds();
 }
 
 void CommitDialog::refreshStatus()
@@ -374,4 +401,55 @@ void CommitDialog::onCompareImages()
     }
     m_statusLabel->setText(tr("Comparing %1 (HEAD vs working tree) in TortoiseIDiff.")
                                .arg(entry.path));
+}
+
+// ---- Bug-ID (bugtraq) row ---------------------------------------------------
+
+void CommitDialog::updateBugIds()
+{
+    // Hidden when unconfigured (upstream hides the bug-ID area without a
+    // provider, too); live otherwise — every keystroke re-runs the match.
+    m_bugtraqBox->setVisible(m_bugtraq.configured());
+    if (!m_bugtraq.configured())
+        return;
+
+    const QStringList ids = m_bugtraq.findBugIds(m_messageEdit->toPlainText());
+    QStringList links;
+    links.reserve(ids.size());
+    for (const QString &id : ids)
+        links << QStringLiteral("<a href=\"%1\">%2</a>")
+                     .arg(m_bugtraq.resolvedUrl(id).toHtmlEscaped(),
+                          id.toHtmlEscaped());
+    m_bugIdLabel->setText(tr("Bug IDs: %1")
+                              .arg(links.isEmpty() ? QStringLiteral("&mdash;")
+                                                    : links.join(QLatin1Char(' '))));
+
+    // Resolved URL preview for the first matched ID (the template itself
+    // while no ID is in the message yet, so the user sees where links go).
+    m_bugUrlLabel->setText(ids.isEmpty()
+                               ? m_bugtraq.url()
+                               : m_bugtraq.resolvedUrl(ids.first()));
+}
+
+void CommitDialog::onInsertBugIdClicked()
+{
+    bool accepted = false;
+    const QString id = QInputDialog::getText(
+        this, tr("Insert bug ID"),
+        tr("Bug ID to append to the commit message:"), QLineEdit::Normal,
+        QString(), &accepted);
+    if (!accepted)
+        return;
+    appendBugId(id);
+}
+
+void CommitDialog::appendBugId(const QString &bugId)
+{
+    const QString id = bugId.trimmed();
+    if (id.isEmpty())
+        return;
+    QString message = m_messageEdit->toPlainText();
+    if (!message.isEmpty())
+        message += QLatin1Char('\n');
+    m_messageEdit->setPlainText(message + id);
 }

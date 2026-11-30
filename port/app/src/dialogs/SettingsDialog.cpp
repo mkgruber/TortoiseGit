@@ -1,18 +1,24 @@
 #include "dialogs/SettingsDialog.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
 #include <QLabel>
+#include <QLocale>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QVBoxLayout>
+
+#include "apptranslations.h"
+#include "hookscatalog.h"
 
 SettingsDialog::SettingsDialog(GitService *git, QWidget *parent)
     : QDialog(parent), m_git(git)
@@ -27,10 +33,20 @@ SettingsDialog::SettingsDialog(GitService *git, QWidget *parent)
     m_emailEdit = new QLineEdit(this);
     m_emailEdit->setObjectName(QStringLiteral("userEmailEdit"));
 
+    // Language picker: enumerates the installed catalogs (section B2
+    // locations) and persists the choice in tortoisegit.language.
+    m_languageCombo = new QComboBox(this);
+    m_languageCombo->setObjectName(QStringLiteral("languageCombo"));
+
     auto *generalPage = new QWidget(this);
     auto *generalForm = new QFormLayout(generalPage);
     generalForm->addRow(tr("Name (user.name):"), m_nameEdit);
     generalForm->addRow(tr("Email (user.email):"), m_emailEdit);
+    generalForm->addRow(tr("Language (tortoisegit.language):"), m_languageCombo);
+    auto *languageHint = new QLabel(tr("The language is applied after restarting TortoiseGit."),
+                                    generalPage);
+    languageHint->setObjectName(QStringLiteral("languageHint"));
+    generalForm->addRow(QString(), languageHint);
     auto *saveGeneralButton = new QPushButton(tr("Save"), generalPage);
     saveGeneralButton->setObjectName(QStringLiteral("saveGeneralButton"));
     generalForm->addRow(QString(), saveGeneralButton);
@@ -109,10 +125,47 @@ SettingsDialog::SettingsDialog(GitService *git, QWidget *parent)
     toolsLayout->addWidget(saveToolsButton);
     toolsLayout->addStretch(1);
 
+    // --- Hooks tab: enumerate the repository's hook scripts with a
+    // read-only content view (Wave C; upstream's hook scripts page).
+    auto *hooksPage = new QWidget(this);
+    auto *hooksLayout = new QVBoxLayout(hooksPage);
+
+    m_hooksTable = new QTableWidget(hooksPage);
+    m_hooksTable->setObjectName(QStringLiteral("hooksTable"));
+    m_hooksTable->setColumnCount(2);
+    m_hooksTable->setHorizontalHeaderLabels({tr("Hook"), tr("State")});
+    m_hooksTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_hooksTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_hooksTable->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_hooksTable->horizontalHeader()->setStretchLastSection(true);
+    m_hooksTable->verticalHeader()->hide();
+
+    m_hooksView = new QPlainTextEdit(hooksPage);
+    m_hooksView->setObjectName(QStringLiteral("hooksView"));
+    m_hooksView->setReadOnly(true);
+    m_hooksView->setFont(QFont(QStringLiteral("monospace")));
+    m_hooksView->setPlaceholderText(tr("Select a hook to see its content"));
+
+    m_openHookButton = new QPushButton(tr("Open in system editor"), hooksPage);
+    m_openHookButton->setObjectName(QStringLiteral("openHookButton"));
+    m_openHookButton->setEnabled(false);
+
+    m_hooksStatusLabel = new QLabel(hooksPage);
+    m_hooksStatusLabel->setObjectName(QStringLiteral("hooksStatusLabel"));
+
+    hooksLayout->addWidget(m_hooksTable, 2);
+    hooksLayout->addWidget(m_hooksView, 1);
+    auto *hooksButtonRow = new QHBoxLayout();
+    hooksButtonRow->addStretch(1);
+    hooksButtonRow->addWidget(m_openHookButton);
+    hooksLayout->addLayout(hooksButtonRow);
+    hooksLayout->addWidget(m_hooksStatusLabel);
+
     auto *tabs = new QTabWidget(this);
     tabs->setObjectName(QStringLiteral("tabs"));
     tabs->addTab(generalPage, tr("General"));
     tabs->addTab(toolsPage, tr("External tools"));
+    tabs->addTab(hooksPage, tr("Hooks"));
     tabs->addTab(advancedPage, tr("Advanced (git config)"));
 
     m_statusLabel = new QLabel(this);
@@ -128,6 +181,9 @@ SettingsDialog::SettingsDialog(GitService *git, QWidget *parent)
     connect(saveToolsButton, &QPushButton::clicked, this, &SettingsDialog::saveExternalTools);
     connect(m_diffToolEdit, &QLineEdit::textChanged, this, &SettingsDialog::onDiffToolChanged);
     connect(m_mergeToolEdit, &QLineEdit::textChanged, this, &SettingsDialog::onMergeToolChanged);
+    connect(m_hooksTable, &QTableWidget::itemSelectionChanged,
+            this, &SettingsDialog::onHooksSelectionChanged);
+    connect(m_openHookButton, &QPushButton::clicked, this, &SettingsDialog::onOpenHookClicked);
 
     refresh();
 }
@@ -139,6 +195,7 @@ void SettingsDialog::refresh()
     m_nameEdit->setText(found ? name : QString());
     const QString email = m_git->configGet(QStringLiteral("user.email"), &found);
     m_emailEdit->setText(found ? email : QString());
+    refreshLanguageCombo();
 
     bool ok = false;
     QString error;
@@ -152,8 +209,98 @@ void SettingsDialog::refresh()
     applyFilter(m_searchEdit->text());
 
     refreshExternalTools();
+    refreshHooks();
 
     m_statusLabel->setText(ok ? QString() : tr("git config failed: %1").arg(error));
+}
+
+// ---- Language picker (General tab) ------------------------------------------
+
+void SettingsDialog::refreshLanguageCombo()
+{
+    // "System default" plus one entry per installed catalog; the combo
+    // data carries the language code ("" = system default = config unset).
+    m_languageCombo->blockSignals(true);
+    m_languageCombo->clear();
+    m_languageCombo->addItem(tr("System default"), QString());
+    for (const QString &language : AppTranslations::availableLanguages()) {
+        // Native name when Qt knows the code ("de" -> "Deutsch"), the raw
+        // code is always shown so the .qm file names stay recognizable.
+        const QLocale locale(language);
+        const QString native = locale.nativeLanguageName();
+        const QString label = native.isEmpty() ? language
+            : QStringLiteral("%1 (%2)").arg(native, language);
+        m_languageCombo->addItem(label, language);
+    }
+    const QString configured = m_git->configGet(
+        QLatin1String(AppTranslations::kLanguageConfigKey));
+    const int index = m_languageCombo->findData(configured);
+    m_languageCombo->setCurrentIndex(index >= 0 ? index : 0);
+    m_languageCombo->blockSignals(false);
+}
+
+// ---- Hooks tab ---------------------------------------------------------------
+
+void SettingsDialog::refreshHooks()
+{
+    m_hooks.clear();
+    m_hooksTable->setRowCount(0);
+    m_hooksView->setPlainText(QString());
+    m_openHookButton->setEnabled(false);
+
+    const QString hooksDir = m_git->hooksDir();
+    if (!HooksCatalog::dirExists(hooksDir)) {
+        m_hooksStatusLabel->setText(tr("The hooks directory does not exist: %1")
+                                        .arg(hooksDir.isEmpty() ? tr("(unknown)") : hooksDir));
+        return;
+    }
+
+    m_hooks = HooksCatalog::enumerate(hooksDir);
+    m_hooksTable->setRowCount(m_hooks.size());
+    for (int row = 0; row < m_hooks.size(); ++row) {
+        const HookInfo &info = m_hooks.at(row);
+        m_hooksTable->setItem(row, 0, new QTableWidgetItem(info.name));
+        m_hooksTable->setItem(row, 1,
+            new QTableWidgetItem(info.isSample ? tr("Sample (inactive)")
+                                : info.executable ? tr("Active")
+                                                  : tr("Not executable (inactive)")));
+    }
+    m_hooksStatusLabel->setText(m_hooks.isEmpty()
+        ? tr("No hook scripts.")
+        : tr("Hooks directory: %1").arg(hooksDir));
+
+    // Show the first hook right away (a fresh git repo only ships samples).
+    if (!m_hooks.isEmpty())
+        m_hooksTable->selectRow(0);
+}
+
+void SettingsDialog::showHookContent(int row)
+{
+    if (row < 0 || row >= m_hooks.size()) {
+        m_hooksView->setPlainText(QString());
+        m_openHookButton->setEnabled(false);
+        return;
+    }
+    const HookInfo info = m_hooks.at(row);
+    QString error;
+    const QString content = HooksCatalog::readContent(info.path, &error);
+    m_hooksView->setPlainText(content.isEmpty() ? error : content);
+    m_openHookButton->setEnabled(true);
+}
+
+void SettingsDialog::onHooksSelectionChanged()
+{
+    showHookContent(m_hooksTable->currentRow());
+}
+
+void SettingsDialog::onOpenHookClicked()
+{
+    const int row = m_hooksTable->currentRow();
+    if (row < 0 || row >= m_hooks.size())
+        return;
+    QString error;
+    if (!HooksCatalog::openInSystemEditor(m_hooks.at(row).path, &error))
+        QMessageBox::warning(this, tr("Open hook"), error);
 }
 
 // ---- External tools tab -----------------------------------------------------
@@ -293,8 +440,21 @@ void SettingsDialog::onSaveGeneralClicked()
         return;
     }
 
+    // Language: "" (System default) unsets the key, anything else stores
+    // the code; the app applies it on the next start.
+    const QString language = m_languageCombo->currentData().toString();
+    const GitService::Result languageResult = language.isEmpty()
+        ? m_git->configUnset(QLatin1String(AppTranslations::kLanguageConfigKey))
+        : m_git->configSet(QLatin1String(AppTranslations::kLanguageConfigKey), language);
+    if (!languageResult.ok()) {
+        QMessageBox::critical(this, tr("TortoiseGit"),
+                              tr("Could not save tortoisegit.language:\n%1")
+                                  .arg(languageResult.combinedError()));
+        return;
+    }
+
     refresh();
-    m_statusLabel->setText(tr("Settings saved."));
+    m_statusLabel->setText(tr("Settings saved. The language is applied after a restart."));
 }
 
 void SettingsDialog::onEditSelectedClicked()

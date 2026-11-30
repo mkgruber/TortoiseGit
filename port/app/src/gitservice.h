@@ -136,6 +136,10 @@ public:
     // ---- repository
     bool isWorktree(QString *toplevel = nullptr) const;
     QString toplevel() const;          // empty when not inside a work tree
+    // The hooks directory: core.hooksPath (absolute, or relative to the
+    // work tree) when configured, otherwise <git-dir>/hooks (Wave C: the
+    // Settings hooks tab). Empty when the git dir cannot be resolved.
+    QString hooksDir() const;
     QString currentBranch() const;     // "main", "HEAD" when detached, empty on error
     QString headSha() const;            // empty when HEAD does not resolve
     QString lastCommitMessage() const; // message of HEAD (used to prefill the commit dialog)
