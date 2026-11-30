@@ -222,21 +222,31 @@ TGITCACHE_BIN_DIR=build bash port/cache/scripts/integration.sh
 
 ## Benchmark
 
-`scripts/benchmark.sh` (run by CI): temp repo with ~1000 tracked files.
+`scripts/benchmark.sh` (run by CI): temporary repo, median over 5–10 runs,
+WSL2 Debian 13, gcc 14 `-O3` (Release), worktree on ext4.
 
-| query | median latency (WSL2, Debian 13, i9, ext4) |
-|---|---|
-| `tgitcache status` — cold (first snapshot) | ~130 ms |
-| `tgitcache status` — warm (cached) | ~6 ms |
-| `git status --porcelain=v2 -z` (fresh, reference) | ~90 ms |
-| `tgit status --porcelain` (reference) | ~95 ms |
-| idle CPU (registered, 5 s window) | 0.000 s |
+| query | ~1000 files | ~5000 files |
+|---|---|---|
+| `tgitcache status` — **warm (cached)** | **~2 ms** | **~2 ms** |
+| `tgitcache status` — cold (first snapshot) | ~8 ms | ~20 ms |
+| `git status --porcelain=v2 -z` (fresh, reference) | ~4 ms | ~22 ms |
+| `tgit status --porcelain` (libgit2, no cache) | ~10 ms | ~18 ms |
+| idle CPU (registered daemon, 5 s window) | ≤0.01 s | 0.000 s |
 
-Warm queries are ~20× faster than a fresh `git status`, and an idle
-daemon consumes no measurable CPU (it blocks in `poll()`, no polling
-loop while inotify is healthy). The script asserts the loose bounds
-(warm < cold, warm < 500 ms, idle < 0.2 s) so CI stays green on noisy
-runners, and prints the actual numbers above the assertions.
+The takeaway is the **warm** row: a cached answer is a socket round-trip
+away (~2 ms) and stays constant as the worktree grows, while every
+fresh-status path scales with the repo (≥10 ms at 5k files) — at 5000
+files `tgitcache status` is ~10× faster than a fresh `git status`, and
+the idle daemon consumes no measurable CPU (it blocks in `poll()`, no
+polling loop while inotify is healthy). The script asserts the loose
+bounds (warm < cold, warm < 500 ms, idle < 0.2 s) so CI stays green on
+noisy runners, and prints the actual numbers above the assertions.
+Reproduce with:
+
+```bash
+TGITCACHE_BIN_DIR=build bash port/cache/scripts/benchmark.sh
+TGITCACHE_FILES=5000 TGITCACHE_BIN_DIR=build bash port/cache/scripts/benchmark.sh
+```
 
 ## Troubleshooting
 

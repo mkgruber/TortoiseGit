@@ -151,7 +151,10 @@ bool CacheDaemon::bind(std::string* error)
 	// proves no live daemon can be using it).
 	::unlink(m_config.socket_path.c_str());
 
-	m_listen_fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+	// Non-blocking: run()'s accept loop drains the backlog and returns to
+	// poll() — a blocking accept would sleep inside the loop and miss
+	// inotify events and the stop signal.
+	m_listen_fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
 	if (m_listen_fd < 0)
 		return fail("socket() failed: " + std::string{std::strerror(errno)});
 	if (::bind(m_listen_fd, reinterpret_cast<struct sockaddr*>(&address), sizeof(address)) != 0)
@@ -499,7 +502,7 @@ protocol::Response CacheDaemon::handle_register(const protocol::Request& request
 	}
 
 	std::string error;
-	auto [entry, already] = m_registry.add(root.value(), &error);
+	auto [entry, already] = m_registry.add(root.value(), 0, &error);
 	if (!error.empty())
 		log_error("registry write failed: " + error);
 	prune_unregistered_states();
@@ -539,20 +542,25 @@ protocol::Response CacheDaemon::handle_unregister(const protocol::Request& reque
 		return response;
 	}
 
+	// copy the fields first: entry points into the registry vector and
+	// remove() erases (destroys) that element
+	const std::string root_path = entry->path;
+	const std::string root_id = entry->id;
+
 	std::string error;
-	if (!m_registry.remove(entry->path, &error))
+	if (!m_registry.remove(root_path, &error))
 	{
 		response.ok = false;
 		response.error_kind = protocol::error_kind_name(tgitcore::ErrorKind::IoError);
 		response.error = "registry update failed: " + error;
 		return response;
 	}
-	drop_worktree(entry->path);
-	log("unregistered " + entry->path);
+	drop_worktree(root_path);
+	log("unregistered " + root_path);
 
 	response.ok = true;
-	response.root = entry->path;
-	response.id = entry->id;
+	response.root = root_path;
+	response.id = root_id;
 	return response;
 }
 

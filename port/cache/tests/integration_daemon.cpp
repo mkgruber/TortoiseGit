@@ -104,6 +104,19 @@ std::vector<tgitcore::FileStatusEntry> sorted(std::vector<tgitcore::FileStatusEn
 	return entries;
 }
 
+/// Field-wise comparison (tgitcore::FileStatusEntry has no operator==).
+bool entries_equal(const std::vector<tgitcore::FileStatusEntry>& a, const std::vector<tgitcore::FileStatusEntry>& b)
+{
+	if (a.size() != b.size())
+		return false;
+	for (std::size_t i = 0; i < a.size(); ++i)
+	{
+		if (a[i].path != b[i].path || a[i].x != b[i].x || a[i].y != b[i].y || a[i].orig_path != b[i].orig_path)
+			return false;
+	}
+	return true;
+}
+
 void check_equivalence(const std::vector<tgitcore::FileStatusEntry>& actual, const std::vector<tgitcore::FileStatusEntry>& expected)
 {
 	REQUIRE(actual.size() == expected.size());
@@ -127,7 +140,7 @@ bool wait_for_status(DaemonRunner& runner, const std::string& path, const std::v
 	while (std::chrono::steady_clock::now() < deadline)
 	{
 		Response response = runner.request(Request::Op::Status, path);
-		if (response.ok && sorted(to_core_entries(response.entries)) == sorted(expected))
+		if (response.ok && entries_equal(sorted(to_core_entries(response.entries)), sorted(expected)))
 			return true;
 		std::this_thread::sleep_for(std::chrono::milliseconds{25});
 	}
@@ -220,6 +233,8 @@ TEST_CASE("staleness bound forces an on-demand refresh", "[daemon]")
 	runner.expect_ok(Request::Op::Register, repo.root());
 	Response first = runner.expect_ok(Request::Op::Status, repo.root());
 	CHECK_FALSE(first.from_cache);
+	// let the snapshot age beyond the zero staleness bound
+	std::this_thread::sleep_for(std::chrono::milliseconds{5});
 	Response second = runner.expect_ok(Request::Op::Status, repo.root());
 	CHECK_FALSE(second.from_cache); // snapshot always stale → refresh
 }

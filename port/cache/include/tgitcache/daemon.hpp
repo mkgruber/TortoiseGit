@@ -30,6 +30,8 @@
 #include "tgitcache/registry.hpp"
 #include "tgitcache/worktree.hpp"
 
+#include <poll.h>
+
 #include <map>
 #include <memory>
 #include <string>

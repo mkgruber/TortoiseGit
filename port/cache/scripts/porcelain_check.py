@@ -15,6 +15,11 @@ Known representation differences (documented, by design):
   TGitCache on libgit2 — reports a staged rename as the equivalent
   delete+add pair, so git "2 R" records are expanded into D <orig> plus
   A <path> before comparison.
+* git's porcelain v2 prints two records for "staged delete + file kept in
+  the worktree" (`git rm --cached` of a modified file): one "1 D" record
+  and one "?" untracked record for the same path. The daemon — like
+  `tgit status` — combines them into a single "D?" entry; the checker
+  merges the git-side pair before comparison.
 * git's unmerged "u" records carry stage-specific XY codes (AA, DU, ...);
   the daemon reports conflicts as "UU" (libgit2 GIT_DELTA_CONFLICTED),
   matching `tgit status --porcelain`. Unmerged records are normalized
@@ -57,9 +62,10 @@ def git_porcelain_entries(repo_dir):
                 if index + 1 < len(tokens) else ""
             index += 1
             if "R" in record[8]:
-                # staged rename: the daemon reports the delete+add pair
+                # staged rename: the daemon reports the delete+add pair,
+                # keeping the worktree state (y) of the new path
                 entries.append(_entry(orig, "D", " "))
-                entries.append(_entry(path, "A", " "))
+                entries.append(_entry(path, "A", y))
             else:
                 entries.append(_entry(path, x, y))
         elif kind == "u":
@@ -70,7 +76,27 @@ def git_porcelain_entries(repo_dir):
         else:
             raise SystemExit(f"unexpected porcelain record: {token!r}")
         index += 1
-    return sorted(entries)
+
+    return _merge_split_deletes(entries)
+
+
+def _merge_split_deletes(entries):
+    """Merges git's "staged delete + untracked worktree copy" pair.
+
+    git porcelain v2 prints "1 D <path>" and "? <path>" separately; the
+    daemon (libgit2, like `tgit status`) reports one combined "D?" entry.
+    """
+    untracked = {e[0] for e in entries if e[1] == "?" and e[2] == "?"}
+    merged = []
+    for entry in entries:
+        if entry[1] == "D" and entry[2] == " " and entry[0] in untracked:
+            # staged deletion whose file still exists untracked
+            merged.append(_entry(entry[0], "D", "?"))
+        elif entry[1] == "?" and entry[2] == "?" and entry[0] in {e[0] for e in entries if e[1] == "D" and e[2] == " "}:
+            continue  # consumed by the merged entry above
+        else:
+            merged.append(entry)
+    return sorted(merged)
 
 
 def _xy(code):

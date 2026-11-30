@@ -185,9 +185,12 @@ std::string encode_response(const Response& response)
 		}
 		object.set("worktrees", std::move(worktrees));
 	}
-	if (response.op == "ping")
+	if (response.op == "ping" || response.op == "stop")
 	{
 		object.set("pid", json::Value{response.pid});
+	}
+	if (response.op == "ping")
+	{
 		object.set("version", json::Value{response.version});
 	}
 	return object.dump();
@@ -231,9 +234,12 @@ std::optional<Response> decode_response(const std::string& line)
 			response.worktrees.push_back(std::move(info));
 		}
 	}
-	if (response.op == "ping")
+	if (response.op == "ping" || response.op == "stop")
 	{
 		response.pid = parsed->at("pid").as_int();
+	}
+	if (response.op == "ping")
+	{
 		response.version = parsed->at("version").as_string();
 	}
 	return response;

@@ -102,8 +102,6 @@ private:
 
 	std::string m_root;
 	std::string m_gitdir;
-	long m_debounce_ms;
-	long m_max_staleness_ms;
 	long m_poll_fallback_ms;
 
 	std::unique_ptr<Watcher> m_watcher;

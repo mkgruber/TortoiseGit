@@ -28,10 +28,12 @@ option(TGITCACHE_BUILD_CORE_CLI "Build core's tgit CLI (benchmark comparison col
 set(TGITCORE_BUILD_TESTS OFF CACHE BOOL "port/core: build its test suite")
 set(TGITCORE_BUILD_CLI "${TGITCACHE_BUILD_CORE_CLI}" CACHE BOOL "port/core: build the tgit CLI")
 
+# port/core as a subproject (same checkout, used as-is): its tests stay off
+# by default; TGITCACHE_BUILD_CORE_CLI controls whether its `tgit` binary
+# joins the default build target (used as the benchmark reference).
 add_subdirectory(
 	${CMAKE_CURRENT_SOURCE_DIR}/../core
 	${CMAKE_CURRENT_BINARY_DIR}/tgitcore
-	EXCLUDE_FROM_ALL
 )
 
 # libgit2 must be linked via pkg-config (TESTENV.md §2.1); port/core already
@@ -41,7 +43,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(GIT2 REQUIRED IMPORTED_TARGET libgit2)
 find_package(Threads REQUIRED)
 
-add_library(tgitcache
+add_library(tgitcachelib
 	src/autostart.cpp
 	src/client.cpp
 	src/daemon.cpp
@@ -54,11 +56,15 @@ add_library(tgitcache
 	src/worktree.cpp
 )
 
-add_library(tgitcache::tgitcache ALIAS tgitcache)
+add_library(tgitcache::tgitcachelib ALIAS tgitcachelib)
 
-target_compile_features(tgitcache PUBLIC cxx_std_17)
+# the library file keeps the upstream-style name (libtgitcache.a); the
+# target is tgitcachelib to free the `tgitcache` name for the CLI binary
+set_target_properties(tgitcachelib PROPERTIES OUTPUT_NAME tgitcache)
 
-target_include_directories(tgitcache
+target_compile_features(tgitcachelib PUBLIC cxx_std_17)
+
+target_include_directories(tgitcachelib
 	PUBLIC
 		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 		$<INSTALL_INTERFACE:include>
@@ -66,7 +72,7 @@ target_include_directories(tgitcache
 		${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(tgitcache
+target_link_libraries(tgitcachelib
 	PUBLIC
 		tgitcore::tgitcore
 	PRIVATE
@@ -75,7 +81,7 @@ target_link_libraries(tgitcache
 )
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-	target_compile_options(tgitcache PRIVATE -Wall -Wextra)
+	target_compile_options(tgitcachelib PRIVATE -Wall -Wextra)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -83,7 +89,7 @@ endif()
 
 add_executable(tgitcached daemon/main.cpp)
 target_compile_definitions(tgitcached PRIVATE TGITCACHE_VERSION="${PROJECT_VERSION}")
-target_link_libraries(tgitcached PRIVATE tgitcache::tgitcache)
+target_link_libraries(tgitcached PRIVATE tgitcache::tgitcachelib)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 	target_compile_options(tgitcached PRIVATE -Wall -Wextra)
 endif()
@@ -93,7 +99,7 @@ endif()
 
 add_executable(tgitcache cli/tgitcache.cpp)
 target_compile_definitions(tgitcache PRIVATE TGITCACHE_VERSION="${PROJECT_VERSION}")
-target_link_libraries(tgitcache PRIVATE tgitcache::tgitcache)
+target_link_libraries(tgitcache PRIVATE tgitcache::tgitcachelib)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 	target_compile_options(tgitcache PRIVATE -Wall -Wextra)
 endif()
@@ -116,7 +122,7 @@ if(TGITCACHE_BUILD_TESTS)
 		tests/unit_protocol.cpp
 		tests/integration_daemon.cpp
 	)
-	target_link_libraries(tgitcache_tests PRIVATE tgitcache::tgitcache Catch2::Catch2WithMain)
+	target_link_libraries(tgitcache_tests PRIVATE tgitcache::tgitcachelib Catch2::Catch2WithMain)
 	if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 		target_compile_options(tgitcache_tests PRIVATE -Wall -Wextra)
 	endif()

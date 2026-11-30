@@ -33,16 +33,18 @@ FileStatusEntry make_entry(const std::string& path, char x, char y, const std::s
 
 TEST_CASE("status entries render like tgit --porcelain objects", "[status_format]")
 {
-	// {"path":"a.txt","x":32,"y":109,"staged":false,"unmerged":false}
+	// {"path":"a.txt","x":32,"y":77,"staged":false,"unmerged":false}
 	// x/y are the ASCII codes (' '=32, 'M'=77, 'A'=65, 'D'=68, '?'=63, 'U'=85)
 	CHECK(status_format::entry_to_line(make_entry("a.txt", ' ', 'M'))
-		== R"({"path":"a.txt","x":32,"y":109,"staged":false,"unmerged":false})");
+		== R"({"path":"a.txt","x":32,"y":77,"staged":false,"unmerged":false})");
 	CHECK(status_format::entry_to_line(make_entry("b.txt", 'A', ' '))
 		== R"({"path":"b.txt","x":65,"y":32,"staged":true,"unmerged":false})");
 	CHECK(status_format::entry_to_line(make_entry("c.txt", '?', '?'))
 		== R"({"path":"c.txt","x":63,"y":63,"staged":false,"unmerged":false})");
+	// conflicts: x='U' counts as staged per FileStatusEntry::staged()
+	// (x not in ' !?'), unmerged is set — identical to tgit's rendering
 	CHECK(status_format::entry_to_line(make_entry("d.txt", 'U', 'U'))
-		== R"({"path":"d.txt","x":85,"y":85,"staged":false,"unmerged":true})");
+		== R"({"path":"d.txt","x":85,"y":85,"staged":true,"unmerged":true})");
 
 	// origPath appears only when non-empty, between y and staged
 	CHECK(status_format::entry_to_line(make_entry("new.txt", 'R', ' ', "old.txt"))
@@ -60,7 +62,7 @@ TEST_CASE("status arrays render the tgit JsonArray shape", "[status_format]")
 	});
 	CHECK(two ==
 		"[\n"
-		"  {\"path\":\"a.txt\",\"x\":32,\"y\":109,\"staged\":false,\"unmerged\":false},\n"
+		"  {\"path\":\"a.txt\",\"x\":32,\"y\":77,\"staged\":false,\"unmerged\":false},\n"
 		"  {\"path\":\"b.txt\",\"x\":65,\"y\":32,\"staged\":true,\"unmerged\":false}\n"
 		"]\n");
 }
@@ -72,7 +74,7 @@ TEST_CASE("status rendering escapes paths like tgit", "[status_format]")
 	CHECK(status_format::entry_to_line(make_entry("wei\"rd\\name", 'M', ' '))
 		== R"({"path":"wei\"rd\\name","x":77,"y":32,"staged":true,"unmerged":false})");
 	CHECK(status_format::entry_to_line(make_entry(std::string{"tab\tchar"}, ' ', 'M'))
-		== R"({"path":"tab\tchar","x":32,"y":109,"staged":false,"unmerged":false})");
+		== R"({"path":"tab\tchar","x":32,"y":77,"staged":false,"unmerged":false})");
 }
 
 TEST_CASE("unmerged entries map per the FileStatusEntry contract", "[status_format]")

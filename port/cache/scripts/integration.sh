@@ -216,9 +216,19 @@ fi
 
 say "register/unregister lifecycle"
 
-expect_exit 0 "$BIN_DIR/tgitcache" unregister "$REPO"
+out="$("$BIN_DIR/tgitcache" unregister "$REPO")"
+if [[ "$out" == "unregistered: $REPO" ]]; then
+    pass "unregister echoes the exact worktree path"
+else
+    fail_test "unregister output corrupted: '$out'"
+fi
 expect_exit 1 "$BIN_DIR/tgitcache" status "$REPO"
-expect_exit 0 "$BIN_DIR/tgitcache" register "$REPO"
+out="$("$BIN_DIR/tgitcache" register "$REPO")"
+if [[ "$out" == "registered: $REPO" ]]; then
+    pass "register echoes the exact worktree path"
+else
+    fail_test "register output corrupted: '$out'"
+fi
 expect_exit 0 "$BIN_DIR/tgitcache" status "$REPO"
 
 say "graceful stop and restart resilience"

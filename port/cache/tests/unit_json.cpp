@@ -83,7 +83,7 @@ TEST_CASE("json parse handles escapes", "[json]")
 {
 	std::optional<json::Value> parsed = json::parse("\"a\\nb\\u0041\\t\\\"\\\\\"");
 	REQUIRE(parsed);
-	CHECK(parsed->as_string() == "a\nb\t\"\\");
+	CHECK(parsed->as_string() == "a\nbA\t\"\\");
 }
 
 TEST_CASE("json set and push_back mutate type", "[json]")

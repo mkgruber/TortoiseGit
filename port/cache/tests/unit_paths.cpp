@@ -55,14 +55,6 @@ private:
 	bool m_had = false;
 };
 
-std::filesystem::path make_dir(const char* prefix)
-{
-	static int counter = 0;
-	std::filesystem::path dir = std::filesystem::temp_directory_path() / (std::string{prefix} + std::to_string(++counter));
-	std::filesystem::create_directories(dir);
-	return dir;
-}
-
 } // namespace
 
 TEST_CASE("default paths follow XDG variables", "[paths]")

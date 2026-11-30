@@ -30,7 +30,6 @@ struct HermeticEnv
 	HermeticEnv()
 	{
 		std::filesystem::path base = std::filesystem::temp_directory_path();
-		static std::atomic<unsigned long> counter{0};
 		home = base / ("tgitcache-test-home-" + std::to_string(static_cast<long>(::getpid())));
 		std::filesystem::create_directories(home);
 

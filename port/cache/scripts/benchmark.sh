@@ -45,7 +45,8 @@ time_ms()
 
 median()
 {
-    printf '%s\n' "$@" | sort -n | awk '{ a[NR]=$1 } END { print (NR % 2 == 1) ? a[(NR+1)/2] : (a[NR/2]+a[NR/2+1])/2 }'
+    # integer median (halves round to nearest — bash arithmetic needs integers)
+    printf '%s\n' "$@" | sort -n | awk '{ a[NR]=$1 } END { if (NR % 2 == 1) printf "%.0f", a[(NR+1)/2]; else printf "%.0f", (a[NR/2]+a[NR/2+1])/2 }'
 }
 
 printf '== tgitcache benchmark ==\n'
@@ -88,14 +89,21 @@ GIT_MS=$(median "${git_samples[@]}")
 
 # optional reference: the tgit core CLI (same libgit2 status, no cache)
 TGIT_NOTE="not built"
-if TGIT_BIN="$(command -v tgit || true)"; then
-    if [[ -n "$TGIT_BIN" ]]; then
-        tgit_samples=()
-        for i in $(seq 1 5); do
-            tgit_samples+=("$(time_ms "$TGIT_BIN" status --porcelain "$REPO")")
-        done
-        TGIT_NOTE="$(median "${tgit_samples[@]}") ms"
-    fi
+TGIT_BIN="${TGIT_TGIT_BIN:-}"
+if [[ -z "$TGIT_BIN" ]]; then
+    for candidate in "$BIN_DIR/tgit" "$BIN_DIR/tgitcore/tgit" "$(command -v tgit || true)"; do
+        if [[ -n "$candidate" && -x "$candidate" ]]; then
+            TGIT_BIN="$candidate"
+            break
+        fi
+    done
+fi
+if [[ -n "$TGIT_BIN" ]]; then
+    tgit_samples=()
+    for i in $(seq 1 5); do
+        tgit_samples+=("$(time_ms "$TGIT_BIN" status --porcelain "$REPO")")
+    done
+    TGIT_NOTE="$(median "${tgit_samples[@]}")"
 fi
 
 # ------------------------------------------------------------ idle CPU
@@ -124,9 +132,9 @@ fi
 printf '\n| query                                     | median latency |\n'
 printf '|-------------------------------------------|----------------|\n'
 printf '| tgitcache status (cold: first snapshot)   | %13s ms |\n' "$COLD_MS"
-printf '| tgitcache status (warm, %2s runs)         | %13s ms |\n' "$WARM_RUNS" "$WARM_MS"
+printf '| tgitcache status (warm)                   | %13s ms |\n' "$WARM_MS"
 printf '| git status --porcelain=v2 -z (fresh)      | %13s ms |\n' "$GIT_MS"
-printf '| tgit status --porcelain (reference)       | %13s ms |\n' "${TGIT_NOTE/ ms/}"
+printf '| tgit status --porcelain (reference)       | %13s ms |\n' "${TGIT_NOTE:-not built}"
 printf '\nidle CPU (registered, no changes, 5 s): %s [%s]\n' "$IDLE_NOTE" "$IDLE_OK"
 
 # sanity assertions (loose bounds — CI runners are noisy)

@@ -31,6 +31,8 @@
 #include <string>
 #include <vector>
 
+using namespace tgitcache;
+
 #ifndef TGITCACHE_VERSION
 #define TGITCACHE_VERSION "0.1.0"
 #endif
