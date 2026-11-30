@@ -246,21 +246,21 @@ void TestBlameModel::parsesEmptyOutput()
 
 void TestBlameModel::stripsTrailingCrAndNulBytes()
 {
-    const QByteArray porcelain =
-        "1111111111111111111111111111111111111111 1 1 2\r\n"
-        "author A\r\n"
-        "author-mail <a@example.com>\r\n"
-        "author-time 1709280000\r\n"
-        "author-tz +0000\r\n"
-        "committer A\r\n"
-        "committer-mail <a@example.com>\r\n"
-        "committer-time 1709280000\r\n"
-        "committer-tz +0000\r\n"
-        "summary crlf\r\n"
-        "filename file.txt\r\n"
-        "\twith cr\r\n"
-        "1111111111111111111111111111111111111111 2 2\r\n"
-        "\tb\x00inary\x00\n";
+    QByteArray porcelain;
+    porcelain += "1111111111111111111111111111111111111111 1 1 2\r\n";
+    porcelain += "author A\r\n";
+    porcelain += "author-mail <a@example.com>\r\n";
+    porcelain += "author-time 1709280000\r\n";
+    porcelain += "author-tz +0000\r\n";
+    porcelain += "committer A\r\n";
+    porcelain += "committer-mail <a@example.com>\r\n";
+    porcelain += "committer-time 1709280000\r\n";
+    porcelain += "committer-tz +0000\r\n";
+    porcelain += "summary crlf\r\n";
+    porcelain += "filename file.txt\r\n";
+    porcelain += "\twith cr\r\n";
+    porcelain += "1111111111111111111111111111111111111111 2 2\r\n";
+    porcelain += QByteArray("\tb\x00inary\x00\n", 10); // embedded NULs
 
     const BlameModel model = BlameModel::parse(porcelain);
     QCOMPARE(model.lineCount(), 2);
@@ -404,8 +404,8 @@ void TestBlameModel::formatDateWithTimezones()
 
 void TestBlameModel::shortShaAndHashDetails()
 {
-    const blame::CommitInfo ci{
-        QStringLiteral("1234567890abcdef1234567890abcdef12345678")};
+    blame::CommitInfo ci;
+    ci.sha = QStringLiteral("1234567890abcdef1234567890abcdef12345678");
     QCOMPARE(ci.shortSha(), QStringLiteral("12345678"));
     QCOMPARE(ci.shortSha(10), QStringLiteral("1234567890"));
 }
@@ -538,7 +538,7 @@ void TestBlameModel::blamesBinaryFile()
     GitFixture fixture;
     QVERIFY(fixture.isValid());
     fixture.writeFile(QStringLiteral("blob.bin"),
-                      QByteArrayLiteral("BIN\x00\x01\x02data\xff\nsecond\n"));
+                      QByteArrayLiteral("BIN\x00\x01\x02" "data\xff\nsecond\n"));
     QVERIFY(fixture.add(QStringLiteral("blob.bin")));
     QVERIFY(fixture.commitAs(QStringLiteral("Eve Evil"),
                             QStringLiteral("eve@example.com"),

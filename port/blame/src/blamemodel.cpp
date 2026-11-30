@@ -1,6 +1,7 @@
 #include "blamemodel.h"
 
 #include <QDateTime>
+#include <QTimeZone>
 
 #include <algorithm>
 #include <utility>
@@ -125,7 +126,7 @@ struct ParseState
 
     void addIssue(const QString &message)
     {
-        if (model->issues.size() >= MaxIssues)
+        if (model->issues.size() >= BlameModel::MaxIssues)
             ++model->droppedIssues;
         else
             model->issues.append(message);
@@ -221,7 +222,7 @@ bool BlameModel::isZeroSha(const QString &sha)
 QString BlameModel::formatDate(qint64 timeSecs, const QString &tz,
                                bool withSeconds, bool withTz)
 {
-    QDateTime dt = QDateTime::fromSecsSinceEpoch(timeSecs, Qt::UTC);
+    QDateTime dt = QDateTime::fromSecsSinceEpoch(timeSecs, QTimeZone::UTC);
     dt = dt.addSecs(tzOffsetSeconds(tz));
     QString format = QStringLiteral("yyyy-MM-dd HH:mm");
     if (withSeconds)

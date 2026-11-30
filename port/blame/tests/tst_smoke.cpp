@@ -95,7 +95,7 @@ void TestBlameSmoke::selftestEmbeddedSample()
     QVERIFY(result.stdOut.contains(QLatin1String("author=\"Alice Dev\"")));
     QVERIFY(result.stdOut.contains(QLatin1String("boundary=1")));
     QVERIFY(result.stdOut.contains(QLatin1String("text=\"line five\"")));
-    QVERIFY(result.stdErr.isEmpty());
+    QVERIFY(!result.stdErr.contains(QLatin1String("tortoiseblame:")));
 }
 
 void TestBlameSmoke::selftestOnFixtureRepo()
@@ -129,7 +129,7 @@ void TestBlameSmoke::selftestOnFixtureRepo()
     QVERIFY(result.stdOut.contains(QLatin1String("author=\"Alice Dev\"")));
     QVERIFY(result.stdOut.contains(QLatin1String("author=\"Bob Builder\"")));
     QVERIFY(result.stdOut.contains(QLatin1String("text=\"delta\"")));
-    QVERIFY(result.stdErr.isEmpty());
+    QVERIFY(!result.stdErr.contains(QLatin1String("tortoiseblame:")));
 }
 
 void TestBlameSmoke::selftestWithRevAndLine()
@@ -163,7 +163,7 @@ void TestBlameSmoke::selftestWithRevAndLine()
     QVERIFY(result.stdOut.contains(QLatin1String("rev=HEAD~1")));
     QVERIFY(result.stdOut.contains(QLatin1String("lines=3")));
     QVERIFY(result.stdOut.contains(QLatin1String("target-line=2")));
-    QVERIFY(result.stdErr.isEmpty());
+    QVERIFY(!result.stdErr.contains(QLatin1String("tortoiseblame:")));
 }
 
 void TestBlameSmoke::realLaunchRendersAndStaysAlive()

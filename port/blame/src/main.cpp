@@ -26,6 +26,7 @@
 #include <utility>
 
 #include "blamemodel.h"
+#include "blameview.h"
 #include "gitblamerunner.h"
 #include "mainwindow.h"
 #include "sampleporcelain.h"

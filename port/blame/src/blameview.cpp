@@ -7,7 +7,7 @@
 #include <QKeySequence>
 #include <QPainter>
 #include <QHeaderView>
-#include <QSelectionModel>
+#include <QItemSelectionModel>
 
 #include "authorcolors.h"
 
@@ -35,8 +35,14 @@ void BlameTableModel::setBlameModel(const blame::BlameModel *model)
 
 void BlameTableModel::refresh()
 {
-    beginResetModel();
-    endResetModel();
+    // Repaint only (match tint / target highlight): a full reset would
+    // clear the current selection, so dataChanged is used instead.
+    if (!m_model || m_model->isEmpty())
+        return;
+    const QModelIndex topLeft = index(0, 0);
+    const QModelIndex bottomRight = index(rowCount() - 1, columnCount() - 1);
+    if (topLeft.isValid() && bottomRight.isValid())
+        emit dataChanged(topLeft, bottomRight);
 }
 
 void BlameTableModel::rebuildRunParity()
