@@ -146,6 +146,21 @@ QString GitService::toplevel() const
     return top;
 }
 
+QString GitService::hooksDir() const
+{
+    // core.hooksPath relocates the hooks (git-config: an absolute path, or
+    // one relative to the top of the working tree).
+    const QString configured = configGet(QStringLiteral("core.hooksPath"));
+    if (!configured.isEmpty()) {
+        const QFileInfo info(configured);
+        if (info.isAbsolute())
+            return QDir(info.absoluteFilePath()).absolutePath();
+        return QDir(m_workDir).filePath(configured);
+    }
+    const QString dir = gitDir();
+    return dir.isEmpty() ? QString() : QDir(dir).filePath(QStringLiteral("hooks"));
+}
+
 QString GitService::currentBranch() const
 {
     // symbolic-ref works on an unborn HEAD too (it just reads .git/HEAD and

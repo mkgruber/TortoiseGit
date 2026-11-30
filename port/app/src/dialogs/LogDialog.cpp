@@ -27,7 +27,8 @@ QString LogDialog::statusLabelText() const
     return m_statusLabel ? m_statusLabel->text() : QString();
 }
 
-LogDialog::LogDialog(GitService *git, QWidget *parent)    : QDialog(parent), m_git(git)
+LogDialog::LogDialog(GitService *git, QWidget *parent)
+    : QDialog(parent), m_git(git)
 {
     setObjectName(QStringLiteral("logDialog"));
     setWindowTitle(tr("TortoiseGit - Log (%1)").arg(git->workDir()));

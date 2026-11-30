@@ -5,6 +5,7 @@
 #include <QTextStream>
 
 #include "cli.h"
+#include "apptranslations.h"
 #include "gitservice.h"
 #include "version.h"
 #include "dialogs/AboutDialog.h"
@@ -66,6 +67,18 @@ int main(int argc, char **argv)
     }
 
     const QString command = parsed.command.isEmpty() ? QStringLiteral("about") : parsed.command;
+
+    // Language (Wave C): install the Qt translators before the first widget
+    // is created. The language comes from git config (tortoisegit.language,
+    // merged repo+global — an unset value means "System default") and the
+    // catalogs load from the section-B2 locations; an empty result keeps
+    // the untranslated English source texts.
+    {
+        GitService languageGit(parsed.path);
+        const QString language = AppTranslations::effectiveLanguage(languageGit);
+        if (!language.isEmpty())
+            AppTranslations::installTranslator(language);
+    }
 
     // Headless mode: no widgets at all (ROADMAP-PHASE2.md section 5.1).
     // 'about' prints the version; the phase-1 dialog commands keep their

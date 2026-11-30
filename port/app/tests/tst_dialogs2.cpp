@@ -71,6 +71,7 @@ private slots:
     void resolveDialogMarkResolved();
     void tagManagerDialog();
     void stashManagerDialog();
+    void stashManagerKeepIndex();
     void renameDialog();
     void ignoreDialog();
     void exportDialog();
@@ -596,6 +597,48 @@ void tst_Dialogs2::stashManagerDialog()
     QVERIFY(dialog.findChild<QPushButton *>(QStringLiteral("dropButton"))->isEnabled());
 }
 
+void tst_Dialogs2::stashManagerKeepIndex()
+{
+    // End-to-end pass-through of the keep-index checkbox (a README hygiene
+    // item): the Stash manager must forward --keep-index so the staged
+    // content survives the stash in index AND work tree.
+    const QString dir = makeRepoWithBranches();
+    requireRepo(dir);
+    GitService git(dir);
+
+    // stage the current modification, then add an unstaged delta on top
+    QVERIFY(gitRun(dir, {QStringLiteral("add"), QStringLiteral("file.txt")}));
+    QVERIFY(writeFile(dir, QStringLiteral("file.txt"), QStringLiteral("initial\nmodified\nworktree\n")));
+
+    StashManagerDialog dialog(&git);
+    dialog.findChild<QLineEdit *>(QStringLiteral("messageEdit"))->setText(QStringLiteral("keep"));
+    auto *keepIndexCheck = dialog.findChild<QCheckBox *>(QStringLiteral("keepIndexCheck"));
+    QVERIFY(keepIndexCheck);
+    QVERIFY(!keepIndexCheck->isChecked());
+    keepIndexCheck->setChecked(true);
+    dialog.findChild<QPushButton *>(QStringLiteral("saveButton"))->click();
+
+    auto *stashTable = dialog.findChild<QTableWidget *>(QStringLiteral("stashTable"));
+    QVERIFY(stashTable);
+    QCOMPARE(stashTable->rowCount(), 1);
+    QVERIFY(stashTable->item(0, 2)->text().contains(QStringLiteral("keep")));
+
+    // the staged content is intact in the work tree file ...
+    QFile staged(QDir(dir).filePath(QStringLiteral("file.txt")));
+    QVERIFY(staged.open(QIODevice::ReadOnly));
+    const QString content = QString::fromUtf8(staged.readAll());
+    staged.close();
+    QCOMPARE(content, QStringLiteral("initial\nmodified\n"));
+
+    // ... and still staged (no work-tree changes on top)
+    bool ok = false;
+    const QList<GitService::StatusEntry> status = git.status(&ok);
+    QVERIFY(ok);
+    QCOMPARE(status.size(), 1);
+    QVERIFY(status.at(0).staged());
+    QVERIFY(!status.at(0).hasWorktreeChanges());
+}
+
 void tst_Dialogs2::renameDialog()
 {
     const QString dir = makeRepo();
@@ -706,8 +749,9 @@ void tst_Dialogs2::settingsExternalToolsTab()
         SettingsDialog dialog(&git);
         auto *tabs = dialog.findChild<QTabWidget *>(QStringLiteral("tabs"));
         QVERIFY(tabs);
-        QCOMPARE(tabs->count(), 3);   // General, External tools, Advanced
+        QCOMPARE(tabs->count(), 4);   // General, External tools, Hooks, Advanced
         QCOMPARE(tabs->tabText(1), QStringLiteral("External tools"));
+        QCOMPARE(tabs->tabText(2), QStringLiteral("Hooks"));   // Wave C
 
         dialog.findChild<QLineEdit *>(QStringLiteral("diffToolEdit"))->setText(QStringLiteral("meld"));
         dialog.findChild<QLineEdit *>(QStringLiteral("difftoolCmdEdit"))

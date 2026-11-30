@@ -356,6 +356,26 @@ This cannot be undone.</source>
         <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Insert bug ID...</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bug IDs: %1</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Insert bug ID</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bug ID to append to the commit message:</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CompareView</name>
@@ -1261,6 +1281,16 @@ This cannot be undone.</source>
         <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Could not read &apos;%1&apos;.</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; does not exist.</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>RebaseDialog</name>
@@ -1783,17 +1813,101 @@ This cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Settings saved.</source>
-        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Edit configuration value</source>
         <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Set &apos;%1&apos;.</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Language (tortoisegit.language):</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The language is applied after restarting TortoiseGit.</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hook</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Select a hook to see its content</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open in system editor</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hooks</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The hooks directory does not exist: %1</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(unknown)</source>
+        <translation>(unbekannt)</translation>
+    </message>
+    <message>
+        <source>Sample (inactive)</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not executable (inactive)</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No hook scripts.</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hooks directory: %1</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open hook</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save tortoisegit.language:
+%1</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings saved. The language is applied after a restart.</source>
         <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
         <translation type="unfinished"></translation>
     </message>

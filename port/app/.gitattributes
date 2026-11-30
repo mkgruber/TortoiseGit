@@ -1,2 +1,4 @@
-# Shell scripts must keep LF line endings on checkout (executed in WSL/bash).
-*.sh text eol=lf
+# Keep line endings deterministic in the port: all text sources are stored
+# and checked out with LF (CRLF would leak into the WSL/Linux builds).
+* text=auto eol=lf
+*.qm binary

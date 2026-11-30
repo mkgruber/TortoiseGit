@@ -4,17 +4,23 @@
 #include <QList>
 
 #include "gitservice.h"
+#include "hookscatalog.h"
 
 class QCheckBox;
+class QComboBox;
 class QLabel;
 class QLineEdit;
+class QPlainTextEdit;
+class QPushButton;
 class QTableWidget;
 
-// Settings dialog: a General tab editing user.name / user.email, an
-// "External tools" tab editing the diff/merge tool configuration
-// (diff.tool, difftool.*, merge.tool, mergetool.*), and an Advanced tab
-// with a searchable table of all git config entries (mirrors the upstream
-// TortoiseGit settings, git-config part).
+// Settings dialog: a General tab editing user.name / user.email plus the
+// language picker, an "External tools" tab editing the diff/merge tool
+// configuration (diff.tool, difftool.*, merge.tool, mergetool.*), a
+// "Hooks" tab enumerating the repository's hook scripts with a read-only
+// content view, and an Advanced tab with a searchable table of all git
+// config entries (mirrors the upstream TortoiseGit settings, git-config
+// part).
 class SettingsDialog : public QDialog
 {
     Q_OBJECT
@@ -35,16 +41,22 @@ private slots:
     void onFilterChanged(const QString &text);
     void onDiffToolChanged(const QString &text);
     void onMergeToolChanged(const QString &text);
+    void onHooksSelectionChanged();
+    void onOpenHookClicked();
 
 private:
     void applyFilter(const QString &text);
     void refreshExternalTools();
     void refreshToolFields(QLineEdit *toolEdit, QLineEdit *pathEdit, QLineEdit *cmdEdit,
                           const QString &toolKind);
+    void refreshLanguageCombo();
+    void refreshHooks();
+    void showHookContent(int row);
 
     GitService *m_git;
     QLineEdit *m_nameEdit;
     QLineEdit *m_emailEdit;
+    QComboBox *m_languageCombo;
     QLineEdit *m_searchEdit;
     QTableWidget *m_configTable;
     QLabel *m_statusLabel;
@@ -58,4 +70,11 @@ private:
     QLineEdit *m_mergetoolPathEdit;
     QLineEdit *m_mergetoolCmdEdit;
     QCheckBox *m_keepBackupCheck;
+
+    // Hooks tab
+    QTableWidget *m_hooksTable;
+    QPlainTextEdit *m_hooksView;
+    QPushButton *m_openHookButton;
+    QLabel *m_hooksStatusLabel;
+    QList<HookInfo> m_hooks;
 };
