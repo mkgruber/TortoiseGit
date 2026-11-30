@@ -1,0 +1,4 @@
+# Shell scripts must keep LF line endings on checkout (executed in WSL/bash,
+# TESTENV.md section 2.2).  This overrides the repo-root `* -text` rule for
+# this subtree.
+*.sh text eol=lf
