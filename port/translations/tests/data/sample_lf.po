@@ -1,0 +1,66 @@
+# Synthetic upstream-style .po fixture for the po2ts tests (LF line endings).
+# Exercises: exact match, ellipsis canonicalization (po "..." vs ts "…"),
+# CRLF folding (po "\r\n" vs ts "\n"), gettext plurals, numerus adaptation in
+# both directions, fuzzy skip, empty-msgstr skip, accelerator pseudo entries,
+# obsolete entries and duplicate msgids.
+msgid ""
+msgstr ""
+"Project-Id-Version: TortoiseGit-Test\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. exact-match entry (used by two .ts contexts)
+msgid "Commit"
+msgstr "Eintragen (Test)"
+
+#. ellipsis: the .ts source uses U+2026
+msgid "Browse..."
+msgstr "Durchsuchen…"
+
+#. upstream .rc-era entry with CRLF inside the string
+msgid "Line one\r\nLine two"
+msgstr "Zeile eins\nZeile zwei"
+
+#. gettext plural entry mapped onto a Qt numerus message
+msgid "%n file(s)"
+msgid_plural "%n file(s)"
+msgstr[0] "%n Datei"
+msgstr[1] "%n Dateien"
+
+#. singular entry filling a numerus message (numerus adaptation)
+msgid "Stash"
+msgstr "Ablage"
+
+#. plural entry filling a singular message (numerus adaptation)
+msgid "Switch to revision"
+msgid_plural "Switch to revisions"
+msgstr[0] "Wechsel zu Revision"
+msgstr[1] "Wechsel zu Revisionen"
+
+#. fuzzy entry — must be skipped and counted
+#, fuzzy
+msgid "Fuzzy &Match"
+msgstr "Unscharfe Übereinstimmung"
+
+#. empty msgstr — must be skipped and counted
+msgid "Untranslated entry"
+msgstr ""
+
+#. accelerator-key pseudo entry — must be skipped and counted
+msgid "ID:123:V C +Q"
+msgstr "ID:999:V C +Q"
+
+#. obsolete entry — must be skipped and counted
+#~ msgid "Obsolete entry"
+#~ msgstr "Veraltet"
+
+#. XML-special characters, quotes, newline and tab in the translation
+msgid "Quote's & <markup>"
+msgstr "Zitat's & <Auszeichnung> mit „Anführungszeichen“\nund\tTab"
+
+#. duplicate msgid — first entry wins
+msgid "Duplicate"
+msgstr "Erste Variante"
+
+msgid "Duplicate"
+msgstr "Zweite Variante"
