@@ -1,0 +1,64 @@
+name: port-shell
+
+# CI for the Phase 1 Linux shell integration (port/shell + port/packaging).
+# Per TESTENV.md section 3: runs on PRs and on pushes to port/** branches.
+
+on:
+  pull_request:
+  push:
+    branches: ["port/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: shell integration tests (pytest / shellcheck / desktop-file-validate)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-pytest shellcheck desktop-file-utils
+
+      - name: shellcheck (all shipped scripts)
+        run: |
+          set -eu
+          cd "${GITHUB_WORKSPACE}"
+          find port/shell port/packaging -type f -name '*.sh' -exec shellcheck {} +
+
+      - name: sh syntax pass
+        run: |
+          set -eu
+          cd "${GITHUB_WORKSPACE}"
+          find port/shell port/packaging -type f -name '*.sh' -exec /bin/sh -n {} \;
+
+      - name: desktop-file-validate (application entry)
+        run: |
+          set -eu
+          cd "${GITHUB_WORKSPACE}"
+          desktop-file-validate port/packaging/tortoisegit.desktop
+          # Note: the KDE servicemenu (Type=Service, X-KDE-*) is not covered
+          # by the Desktop Entry Specification; desktop-file-validate rejects
+          # its KDE-specific keys. It is validated structurally by pytest.
+
+      - name: pytest (headless suite, stubbed gi/Nautilus)
+        run: |
+          set -eu
+          cd "${GITHUB_WORKSPACE}"
+          set -o pipefail
+          PYTHONDONTWRITEBYTECODE=1 python3 -m pytest port/shell/tests -v \
+            -p no:cacheprovider 2>&1 | tee pytest-output.log
+
+      - name: Upload test logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: port-shell-test-logs
+          path: pytest-output.log
+          if-no-files-found: ignore
+          retention-days: 7
