@@ -10,6 +10,15 @@
 
 #include <git2.h>
 
+// libgit2 < 1.7 (Debian 12 ships 1.5, Ubuntu 22.04 ships 1.3) predates the
+// SHA-256-era OID size macros.  For the SHA-1 OIDs used throughout the
+// port the classic constant is the same value (40 hex chars), so fall
+// back to it.  Needed so the release packages build on the supported
+// older distributions; no behavior change either way.
+#ifndef GIT_OID_SHA1_HEXSIZE
+#define GIT_OID_SHA1_HEXSIZE GIT_OID_HEXSZ
+#endif
+
 #include <cstddef>
 #include <memory>
 #include <string>

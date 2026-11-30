@@ -1,0 +1,241 @@
+# TortoiseGit cross-platform port — release packaging CI (Agent 5)
+#
+# Builds the installable release packages for the supported Linux
+# distributions whenever a GitHub release is published, and on demand
+# (workflow_dispatch) so the whole pipeline can be validated before any
+# release exists (TASK-RELEASE.md mandates a green dispatch run BEFORE
+# the first real release).
+#
+# Per distro, inside that distro's container:
+#   1. install the build dependencies,
+#   2. build + package the whole product (port/packaging/{deb,rpm}/build-*.sh),
+#   3. install the built package and run the install smoke test
+#      (port/packaging/scripts/smoke-test-installed.sh) -- BEFORE uploading,
+#   4. upload the package as a workflow artifact.
+# On release: a final job attaches every artifact to the release with
+# unambiguous names. On workflow_dispatch: the artifacts stay workflow
+# artifacts (nothing is attached to any release).
+# Build/install logs are uploaded as artifacts on failure.
+#
+# Distro matrix (see port/packaging/README.md):
+#   debian:12, debian:13, ubuntu:22.04, ubuntu:24.04  -> .deb
+#   fedora:43                                          -> .rpm
+#   source tarball (git archive of port/ + docs)        -> .tar.gz
+# openSUSE Leap 15 is documented-blocked: Leap 15.6 publishes Qt6 runtime
+# libraries only (libQt6Core6 6.6.3) and no Qt6 development files, so the
+# Qt 6 app cannot be built there from official repositories.
+
+name: port-release-packages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    name: deb (${{ matrix.label }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: debian12
+            image: "debian:12"
+            slug: debian12
+          - label: debian13
+            image: "debian:13"
+            slug: debian13
+          - label: ubuntu22.04
+            image: "ubuntu:22.04"
+            slug: ubuntu2204
+          - label: ubuntu24.04
+            image: "ubuntu:24.04"
+            slug: ubuntu2404
+    container: ${{ matrix.image }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          set -euxo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config libgit2-dev \
+            qt6-base-dev qt6-base-dev-tools \
+            libxkbcommon-dev libx11-dev libx11-xcb-dev libxcb1-dev \
+            libxcb-xkb-dev libxcb-xinerama0-dev libxext-dev libxfixes-dev \
+            libxi-dev libxrender-dev libgl1-mesa-dev \
+            git desktop-file-utils ca-certificates
+
+      - name: Build the .deb
+        shell: bash
+        env:
+          TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
+        run: |
+          set -euxo pipefail
+          sh port/packaging/deb/build-deb.sh "${{ matrix.label }}" 2>&1 | tee build-deb.log
+          find "$TGIT_PKG_WORKDIR/out" -type f -name '*.deb' -print
+
+      - name: Install the built package and smoke-test it
+        shell: bash
+        env:
+          TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
+        run: |
+          set -euxo pipefail
+          pkg=$(find "$TGIT_PKG_WORKDIR/out" -type f -name '*.deb' -print -quit)
+          test -n "$pkg"
+          apt-get install -y "$pkg" 2>&1 | tee install.log
+          sh port/packaging/scripts/smoke-test-installed.sh
+
+      - name: Upload the package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pkg-deb-${{ matrix.slug }}
+          path: ${{ runner.temp }}/tgit-pkg/out/*.deb
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-deb-${{ matrix.slug }}
+          path: |
+            build-deb.log
+            install.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  rpm:
+    name: rpm (${{ matrix.label }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: fedora43
+            image: "fedora:43"
+            slug: fedora43
+    container: ${{ matrix.image }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          set -euxo pipefail
+          dnf -y install gcc-c++ cmake ninja-build pkgconf-pkg-config \
+            libgit2-devel qt6-qtbase-devel rpm-build git desktop-file-utils findutils
+
+      - name: Build the .rpm
+        shell: bash
+        env:
+          TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
+        run: |
+          set -euxo pipefail
+          sh port/packaging/rpm/build-rpm.sh "${{ matrix.label }}" 2>&1 | tee build-rpm.log
+          find "$TGIT_PKG_WORKDIR/out" -type f -name '*.rpm' -print
+
+      - name: Install the built package and smoke-test it
+        shell: bash
+        env:
+          TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
+        run: |
+          set -euxo pipefail
+          pkg=$(find "$TGIT_PKG_WORKDIR/out" -type f -name '*.rpm' -print -quit)
+          test -n "$pkg"
+          dnf -y install "$pkg" 2>&1 | tee install.log
+          sh port/packaging/scripts/smoke-test-installed.sh
+
+      - name: Upload the package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pkg-rpm-${{ matrix.slug }}
+          path: ${{ runner.temp }}/tgit-pkg/out/*.rpm
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-rpm-${{ matrix.slug }}
+          path: |
+            build-rpm.log
+            install.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  source:
+    name: source tarball
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the source tarball
+        shell: bash
+        env:
+          TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
+        run: |
+          set -euxo pipefail
+          sh port/packaging/src/build-source-tarball.sh 2>&1 | tee build-src.log
+          find "$TGIT_PKG_WORKDIR/out" -type f -name '*.tar.gz' -print
+
+      - name: Upload the source tarball artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pkg-source
+          path: ${{ runner.temp }}/tgit-pkg/out/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-source
+          path: build-src.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish-to-release:
+    name: attach packages to the release
+    if: github.event_name == 'release'
+    needs: [deb, rpm, source]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all package artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: pkg-*
+          merge-multiple: true
+
+      - name: Verify the expected release assets are present
+        shell: bash
+        run: |
+          set -euxo pipefail
+          ls -lR dist
+          test "$(find dist -name '*.deb' | wc -l)" -eq 4
+          test "$(find dist -name '*.rpm' | wc -l)" -eq 1
+          test "$(find dist -name '*.tar.gz' | wc -l)" -eq 1
+
+      - name: Attach the assets to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euxo pipefail
+          gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
