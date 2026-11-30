@@ -4,7 +4,10 @@
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QHeaderView>
+#include <QImage>
 #include <QLabel>
+#include <QPainter>
 #include <QPlainTextEdit>
 #include <QStandardPaths>
 #include <QTableView>
@@ -12,6 +15,7 @@
 #include <QTemporaryDir>
 
 #include "gitservice.h"
+#include "GraphDelegate.h"
 #include "toollauncher.h"
 #include "models/GraphModel.h"
 #include "models/LogModel.h"
@@ -39,6 +43,7 @@ private slots:
     void revisionGraphDialogStartsAtRevision();
     void revisionGraphDialogEmptyRepo();
     void revisionGraphDialogDetailsPane();
+    void revisionGraphDelegatePaintsGraph();
 
     void logDialogBlameWiring();
     void logDialogRevisionDiffWiring();
@@ -281,6 +286,55 @@ void tst_Dialogs3::revisionGraphDialogDetailsPane()
 }
 
 // ---- Log dialog launcher wiring ---------------------------------------------
+
+void tst_Dialogs3::revisionGraphDelegatePaintsGraph()
+{
+    const QString dir = makeRepoWithHistory();
+    QVERIFY2(!dir.isEmpty(), "fixture creation failed");
+    GitService git(dir);
+    RevisionGraphDialog dialog(&git);
+
+    auto *table = dialog.findChild<QTableView *>(QStringLiteral("graphTable"));
+    auto *delegate = qobject_cast<GraphDelegate *>(table->itemDelegateForColumn(0));
+    QVERIFY(delegate);
+    GraphModel *model = dialog.graphModel();
+    QVERIFY(model->rowCount() > 0);
+
+    // Render the whole table through the delegate (every row's cell painted
+    // with its own rectangle; cells stack up like the view lays them out).
+    const int rowHeight = table->verticalHeader()->defaultSectionSize();
+    QImage image(400, rowHeight * model->rowCount(), QImage::Format_ARGB32);
+    image.fill(Qt::white);
+    {
+        QPainter painter(&image);
+        QStyleOptionViewItem option;
+        option.state = QStyle::State_Enabled;
+        for (int row = 0; row < model->rowCount(); ++row) {
+            for (int col = 0; col < model->columnCount(); ++col) {
+                option.rect = QRect(col * 60, row * rowHeight, 60, rowHeight);
+                delegate->paint(&painter, option, model->index(row, col));
+            }
+        }
+    }
+
+    // The graph column must actually have drawn lanes/nodes (not stay white)
+    // and the text columns must have content too.
+    int graphPixels = 0;
+    int textPixels = 0;
+    const int graphWidth = delegate->graphColumnWidth();
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            if (image.pixel(x, y) != QColor(Qt::white).rgb()) {
+                if (x < graphWidth)
+                    ++graphPixels;
+                else
+                    ++textPixels;
+            }
+        }
+    }
+    QVERIFY2(graphPixels > 20, "the graph column painted nothing");
+    QVERIFY2(textPixels > 20, "the text columns painted nothing");
+}
 
 void tst_Dialogs3::logDialogBlameWiring()
 {
