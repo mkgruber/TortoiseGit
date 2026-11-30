@@ -19,6 +19,8 @@
 
 #include "gitservice.h"
 #include "models/LogModel.h"
+#include "toollauncher.h"
+#include "dialogs/RevisionGraphDialog.h"
 
 QString LogDialog::statusLabelText() const
 {
@@ -56,6 +58,7 @@ LogDialog::LogDialog(GitService *git, QWidget *parent)    : QDialog(parent), m_g
     m_changesTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_changesTable->horizontalHeader()->setStretchLastSection(true);
     m_changesTable->verticalHeader()->hide();
+    m_changesTable->setContextMenuPolicy(Qt::CustomContextMenu);
 
     auto *detailsSplitter = new QSplitter(Qt::Horizontal, this);
     detailsSplitter->addWidget(m_messageView);
@@ -85,6 +88,7 @@ LogDialog::LogDialog(GitService *git, QWidget *parent)    : QDialog(parent), m_g
     connect(m_logTable->selectionModel(), &QItemSelectionModel::selectionChanged, this, &LogDialog::onRevisionSelected);
     connect(m_loadMoreButton, &QPushButton::clicked, this, &LogDialog::onLoadMore);
     connect(m_logTable, &QTableView::customContextMenuRequested, this, &LogDialog::onContextMenu);
+    connect(m_changesTable, &QTableWidget::customContextMenuRequested, this, &LogDialog::onFileContextMenu);
 
     if (!m_model->reload()) {
         m_statusLabel->setText(tr("git log failed: %1").arg(m_model->errorString()));
@@ -102,9 +106,12 @@ void LogDialog::onRevisionSelected()
     if (!index.isValid()) {
         m_messageView->clear();
         m_changesTable->setRowCount(0);
+        m_currentSha.clear();
+        m_currentChanges.clear();
         return;
     }
     const GitService::LogEntry entry = m_model->entry(index.row());
+    m_currentSha = entry.sha;
 
     QString message = entry.subject;
     if (!entry.body.isEmpty())
@@ -114,6 +121,7 @@ void LogDialog::onRevisionSelected()
     bool ok = false;
     QString error;
     const QList<GitService::FileChange> changes = m_git->changedFiles(entry.sha, &ok, &error);
+    m_currentChanges = changes;
     m_changesTable->setRowCount(changes.size());
     int row = 0;
     for (const GitService::FileChange &change : changes) {
@@ -151,8 +159,112 @@ void LogDialog::onContextMenu(const QPoint &pos)
     menu.addAction(tr("Create branch at this revision..."), this, &LogDialog::onCreateBranchAtRevision);
     menu.addAction(tr("Create tag at this revision..."), this, &LogDialog::onCreateTagAtRevision);
     menu.addAction(tr("Checkout this revision"), this, &LogDialog::onSwitchToRevision);
+    menu.addAction(tr("Show changes (unified diff)"), this, &LogDialog::onShowChangesUnified);
+    menu.addAction(tr("Revision graph"), this, &LogDialog::onOpenRevisionGraph);
     menu.addAction(tr("Copy SHA"), this, &LogDialog::onCopySha);
     menu.exec(m_logTable->viewport()->mapToGlobal(pos));
+}
+
+void LogDialog::onFileContextMenu(const QPoint &pos)
+{
+    const int row = m_changesTable->rowAt(pos.y());
+    if (row < 0 || row >= m_currentChanges.size() || m_currentSha.isEmpty())
+        return;
+    m_changesTable->selectRow(row);
+
+    QMenu menu(this);
+    // Blame makes no sense for a file that no longer exists in this revision.
+    if (!m_currentChanges.at(row).status.startsWith(QLatin1Char('D')))
+        menu.addAction(tr("Blame"), this, &LogDialog::onBlameFile);
+    menu.addAction(tr("Show changes (unified diff)"), this, &LogDialog::onShowFileChangesUnified);
+    menu.exec(m_changesTable->viewport()->mapToGlobal(pos));
+}
+
+void LogDialog::showDiffInUdiff(const QString &diff, const QString &context)
+{
+    // tortoiseudiff is started detached with the diff in a temp file (the
+    // app never blocks on the tool and does not track its lifetime).
+    QString error;
+    const QString diffFile = ToolLauncher::writeDiffTempFile(diff, &error);
+    if (diffFile.isEmpty()) {
+        QMessageBox::critical(this, tr("TortoiseUDiff"), error);
+        return;
+    }
+    const ToolLauncher::Launch launch = ToolLauncher::udiff(m_git->workDir(), diffFile);
+    if (!ToolLauncher::startDetached(launch)) {
+        QMessageBox::warning(this, tr("TortoiseUDiff"),
+                             ToolLauncher::missingToolMessage(QStringLiteral("tortoiseudiff")));
+        return;
+    }
+    m_statusLabel->setText(tr("Opened %1 in TortoiseUDiff.").arg(context));
+}
+
+void LogDialog::onShowChangesUnified()
+{
+    const QModelIndex index = m_logTable->currentIndex();
+    if (!index.isValid())
+        return;
+    const GitService::LogEntry entry = m_model->entry(index.row());
+
+    bool ok = false;
+    QString error;
+    const QString diff = m_git->revisionDiff(entry.sha, QString(), &ok, &error);
+    if (!ok) {
+        QMessageBox::critical(this, tr("Show changes"), error);
+        return;
+    }
+    showDiffInUdiff(diff, tr("revision %1").arg(entry.sha.left(8)));
+}
+
+void LogDialog::onShowFileChangesUnified()
+{
+    const int row = m_changesTable->currentRow();
+    if (row < 0 || row >= m_currentChanges.size() || m_currentSha.isEmpty())
+        return;
+    const GitService::FileChange change = m_currentChanges.at(row);
+    const QString path = change.path;
+
+    bool ok = false;
+    QString error;
+    const QString diff = m_git->revisionDiff(m_currentSha, path, &ok, &error);
+    if (!ok) {
+        QMessageBox::critical(this, tr("Show changes"), error);
+        return;
+    }
+    showDiffInUdiff(diff, path);
+}
+
+void LogDialog::onBlameFile()
+{
+    const int row = m_changesTable->currentRow();
+    if (row < 0 || row >= m_currentChanges.size() || m_currentSha.isEmpty())
+        return;
+    const QString path = m_currentChanges.at(row).path;
+
+    // Section B1: tortoiseblame <file> --rev <rev>, started detached.
+    const ToolLauncher::Launch launch = ToolLauncher::blame(m_git->workDir(), path, m_currentSha);
+    if (!ToolLauncher::startDetached(launch)) {
+        QMessageBox::warning(this, tr("Blame"),
+                             ToolLauncher::missingToolMessage(QStringLiteral("tortoiseblame")));
+        return;
+    }
+    m_statusLabel->setText(tr("Blaming %1 (revision %2).").arg(path, m_currentSha.left(8)));
+}
+
+void LogDialog::onOpenRevisionGraph()
+{
+    const QModelIndex index = m_logTable->currentIndex();
+    if (!index.isValid())
+        return;
+    const GitService::LogEntry entry = m_model->entry(index.row());
+
+    // The graph opens as its own window next to the log (modeless), like the
+    // upstream revision graph; it is parented here so it closes with the log.
+    auto *graph = new RevisionGraphDialog(m_git, entry.sha, this);
+    graph->setAttribute(Qt::WA_DeleteOnClose);
+    graph->show();
+    graph->raise();
+    m_statusLabel->setText(tr("Opened the revision graph at %1.").arg(entry.sha.left(8)));
 }
 
 void LogDialog::onCreateBranchAtRevision()

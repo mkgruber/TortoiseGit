@@ -22,9 +22,11 @@ port/app/
   src/main.cpp            CLI parsing, command dispatch, exit codes
   src/cli.{h,cpp}         parser for both CLI syntaxes (incl. prefill options)
   src/gitservice.{h,cpp}  QProcess wrapper around git + output parsers
+  src/toollauncher.{h,cpp} satellite tool launchers (argv contracts, startDetached)
   src/commithistory.{h,cpp}  persistent commit-message history (last 25)
-  src/models/             StatusModel, LogModel (QAbstractTableModel)
-  src/dialogs/            About, Commit, Log, Sync, Settings +
+  src/models/             StatusModel, LogModel, GraphModel (QAbstractTableModel)
+  src/GraphDelegate.{h,cpp}  QPainter painting of the graph column
+  src/dialogs/            About, Commit, Log, RevisionGraph, Sync, Settings +
                           Clone, Switch, Merge, Rebase, Revert, Cleanup,
                           Resolve, ConflictList, TagManager, StashManager,
                           Rename, Ignore, Export dialogs
@@ -53,10 +55,10 @@ Options:
 ### WSL Debian 13 (the verified local environment)
 
 ```bash
-MSYS_NO_PATHCONV=1 wsl -d Debian -- bash /mnt/d/Repos/tortoise_git/TortoiseGit_Agent9/port/app/scripts/wsl-build-and-test.sh
+MSYS_NO_PATHCONV=1 wsl -d Debian -- bash /mnt/d/Repos/tortoise_git/TortoiseGit_Agent11/port/app/scripts/wsl-build-and-test.sh
 ```
 
-The script configures into `~/build/app2` (override with `TORTOISEGIT_BUILD_DIR`),
+The script configures into `~/build/app2b` (override with `TORTOISEGIT_BUILD_DIR`),
 builds with `-j6` and runs the tests headless (`QT_QPA_PLATFORM=offscreen`).
 
 ## Usage — command-line contract (PORTING.md section 5 + ROADMAP-PHASE2.md section 5.1)
@@ -89,6 +91,7 @@ tortoisegit --command=commit --path=/home/user/repo    # = also accepted
 | `/command:rename /path:<dir>` | Rename dialog (`--from` / `--to` prefill, `git mv`) |
 | `/command:ignore /path:<dir>` | Ignore dialog (`--pattern` prefill, preview) |
 | `/command:export /path:<dir>` | Export dialog (`git archive`: tar / zip / directory) |
+| `/command:revisiongraph /path:<dir>` | Revision Graph window (all refs, lane graph) — v2.1 addition |
 | `--help` / `-h` | print usage, exit 0 |
 | `--version` | print version, exit 0 |
 
@@ -116,10 +119,12 @@ print to stdout and exit 0. Errors print to stderr.
   code is `1`; inside a work tree the run fails with exit code `2` because a
   display is required.
 - Phase-2 commands (clone/switch/merge/rebase/revert/cleanup/resolve/tag/
-  stash/rename/ignore/export): **no `--headless` variant is implemented** —
-  they fail with exit code `1` (after the same work-tree validation; `clone`
-  needs no work tree). This wave documents that explicitly per
-  ROADMAP-PHASE2.md section 5.1.
+  stash/rename/ignore/export) and the **v2.1** `revisiongraph` command:
+  **no `--headless` variant is implemented** — they fail with exit code `1`
+  (after the same work-tree validation; `clone` needs no work tree). The
+  wave documents that explicitly per ROADMAP-PHASE2.md section 5.1
+  (`revisiongraph` extends the same semantics as a documented v2.1 CLI
+  addition).
 - Without `--headless`, the same errors are shown in a message box.
 
 Tests use this flag to verify the error paths without a screen.
@@ -136,14 +141,22 @@ Tests use this flag to verify the error paths without a screen.
   `--no-index` against `/dev/null`; bottom: commit message editor with the
   persistent recent-message combo (see below), amend checkbox, refresh,
   commit. Git errors open a message box; the status refreshes after each
-  commit.
+  commit. The file context menu offers the ignore actions plus
+  "View diff in TortoiseUDiff" (staged or unstaged diff per the row's staged
+  toggle) and, for image files (png/jpg/jpeg/bmp/webp/gif) that exist in
+  HEAD, "Compare images" (HEAD vs working tree in TortoiseIDiff) — see the
+  launchers section.
 - **Log** — revision table (graph placeholder, SHA, refs/tags, author, date,
   message), last 500 entries with a "Load more" button; selecting a revision
   shows the message body and changed files (`git diff-tree --name-status`);
   the context menu offers "Create branch at this revision" (`git branch`),
   "Create tag at this revision" (`git tag`, annotated when a message is
-  given), "Checkout this revision" (`git checkout --detach`) and
-  "Copy SHA" (clipboard).
+  given), "Checkout this revision" (`git checkout --detach`), "Show changes
+  (unified diff)" (the revision diff opened in TortoiseUDiff), "Revision
+  graph" (opens the Revision Graph window at that revision) and
+  "Copy SHA" (clipboard). The changed-files pane has its own context menu
+  with "Blame" (`tortoiseblame <file> --rev <rev>`) and "Show changes
+  (unified diff)" for that file in that revision (see the launchers section).
 - **Sync** — remote combo, fetch/pull/push buttons, an output pane streaming
   the combined stdout/stderr of the running git process, and exit-code
   feedback in the status line.
@@ -210,6 +223,63 @@ the phase-2 roadmap (ROADMAP-PHASE2.md). Until it exists, the Resolve dialog
 launches the merge tool configured in git (`merge.tool`, editable in the
 Settings "External tools" tab) through `git mergetool --no-prompt`.
 
+### Revision graph (Wave B, v2.1)
+
+`/command:revisiongraph` (and the Log dialog's "Revision graph" action) opens
+the Revision Graph window: the whole repository (`git log --all
+--topo-order`), newest first, with the lane graph painted into the first
+column.
+
+- `GraphModel` (`src/models/GraphModel.{h,cpp}`) is widget-free and computes
+  the lanes from the parent lists in one pass: a commit lands on the lowest
+  lane awaiting it; the first parent keeps the lane (that edge is drawn
+  emphasized), merge parents fan out into new (lowest free) lanes; freed
+  lanes are reused lowest-first. The assignment is a pure function of the
+  commit order, so lanes are identical across reloads. The palette
+  (`laneColor(lane)`) is a deterministic golden-angle walk, stable per lane
+  index.
+- Edges are recorded node-to-node (`Edge{fromRow, fromLane, toRow, toLane,
+  firstParent}`); parents outside the loaded window keep `toRow == -1` and
+  are drawn as lines continuing below.
+- `GraphDelegate` (`src/GraphDelegate.{h,cpp}`) paints every cell of the
+  graph column with QPainter: the pieces of all edges crossing that row
+  (bezier curves, clipped to the cell) plus the commit node in its lane
+  color (a square for root commits). The column width follows the lane
+  count; the table scrolls horizontally when it does not fit.
+- Selecting a revision shows the Log-style details pane: message body and
+  changed files (`git diff-tree --name-status`).
+- The first load is capped at `GraphModel::DefaultMaxCommits` (2000)
+  revisions; visual polish beyond clean rendering is out of scope for this
+  wave.
+
+### Satellite tool launchers (Wave B)
+
+The merged Wave-A tools are wired into the dialogs through `ToolLauncher`
+(`src/toollauncher.{h,cpp}`), which owns the exact argv of the contracts and
+the mechanics (PATH resolution, detached start, missing-tool error). The
+app launches the tools with `QProcess::startDetached` and never blocks the
+UI on a tool's exit; a tool that cannot be resolved on PATH produces an
+error dialog.
+
+| Action | Menu | argv (binding contract) |
+|---|---|---|
+| Blame | Log dialog, changed-files context menu | `tortoiseblame <file> --rev <rev>` (§B1; the working directory is the repo root, `<file>` is the repo-relative path, `<rev>` the selected revision) |
+| Show changes (revision) | Log dialog, revision context menu | `tortoiseudiff <temp .diff file>` (§5.3 `tortoiseudiff [file|-]`) |
+| Show changes (file in revision) | Log dialog, changed-files context menu | same as above, diff limited to `-- <path>` |
+| View diff in TortoiseUDiff | Commit dialog, file context menu | `tortoiseudiff <temp .diff file>` (staged `--cached` or unstaged diff, per the row's staged toggle) |
+| Compare images | Commit dialog, file context menu (image files in HEAD) | `tortoiseidiff <head> <worktree>` (§5.3; `<head>` is the `git show HEAD:<path>` content in a temp file, `<worktree>` the working-tree file) |
+
+**Diff transport — documented choice.** `tortoiseudiff -` (stdin form) cannot
+be combined with `startDetached`: Qt hands a detached child a pipe on stdin
+that the launching process has no API to write to, so the tool would wait
+forever (verified against Qt 6.8 on the WSL Debian 13 build machine). The
+app therefore writes the `git diff` output to a temp `.diff` file and
+launches the file form of the contract, which §5.3 allows. Temp files live
+in one per-run directory `<temp>/tortoisegit-diffs-<pid>/`; directories of
+runs older than a day are swept on the next launch, because the detached
+tool's lifetime is unknown to the app. `tortoiseblame` and `tortoiseidiff`
+take plain file arguments and need no transport.
+
 ## Tests
 
 Qt Test + CTest, fully headless (`QT_QPA_PLATFORM=offscreen` is forced per
@@ -231,6 +301,18 @@ test; no X server or Xvfb required):
   fake merge tool — against fixture repositories created in `QTemporaryDir`.
 - `tst_models` — StatusModel / LogModel row and column counts, data roles,
   header data, and the staged-toggle behavior against a temporary repository.
+- `tst_graphmodel` — the revision-graph lane layout: injected synthetic
+  topological orders (linear chain, branch/merge, octopus merge, orphan
+  chains, off-window parents, first-parent emphasis) with exact lane/edge
+  expectations, plus fixture repositories through the real
+  `git log --all --topo-order` load path (linear, branch/merge, octopus,
+  orphan root, empty repo, lane stability across reloads) and the table
+  model roles.
+- `tst_launcher` — the tool launcher contracts with fake binaries on PATH:
+  exact argv per §B1/§5.3 (`tortoiseblame <file> --rev <rev>`,
+  `tortoiseudiff <file>`, `tortoiseidiff <left> <right>`), working directory,
+  PATH resolution, the missing-binary error path, the non-blocking detached
+  start, the diff temp-file lifecycle and the binary-safe HEAD extraction.
 - `tst_dialogs` — constructs each phase-1 dialog offscreen and verifies data
   wiring (model contents, widget lookup, diff loading, config filter).
 - `tst_dialogs2` — constructs every phase-2 dialog offscreen against fixture
@@ -241,11 +323,17 @@ test; no X server or Xvfb required):
   revert/rename/ignore/export through their dialogs, the cleanup preview
   tree, the Settings "External tools" round-trip, the CommitHistory file
   (dedupe, 25-entry cap) and the Log dialog's "Copy SHA" action.
+- `tst_dialogs3` — the Wave-B wiring offscreen: the Revision Graph dialog
+  (model/lanes/delegate column, start revision, details pane, empty repo)
+  and the context-menu launcher actions against fake tools on PATH: Log
+  dialog Blame/revision diff/file diff/revision-graph action, Commit dialog
+  TortoiseUDiff (staged and unstaged) and Compare-images with the extracted
+  HEAD image.
 - `tst_smoke` — runs the real binary in a child process: `--version`,
-  `--help` (including the phase-2 commands), exit codes 2 (usage), 1 (outside
-  a work tree, headless), 2 (phase-1 command inside a work tree, headless),
-  1 (phase-2 commands headless — no `--headless` variant implemented) and
-  0 (headless about).
+  `--help` (including the phase-2 commands and `revisiongraph`), exit codes
+  2 (usage), 1 (outside a work tree, headless), 2 (phase-1 command inside a
+  work tree, headless), 1 (phase-2/v2.1 commands headless — no `--headless`
+  variant implemented) and 0 (headless about).
 
 Modal confirmation boxes (cleanup, stash drop, tag delete) are deliberately
 not driven from the dialog tests; the destructive operations they guard are
@@ -289,7 +377,17 @@ this section (per `PORTING.md`).
 Phase 2 implements `ROADMAP-PHASE2.md` section 5.1 as specified; one detail is
 worth calling out: the phase-2 dialog commands have **no `--headless`
 variant**, so under `--headless` inside a work tree they exit `1` (the phase-1
-commands keep their phase-1 exit code `2`).
+commands keep their phase-1 exit code `2`). The Wave-B **v2.1** addition
+(`revisiongraph`) follows the same semantics.
+
+Wave B adds two documented choices (details above):
+
+- `revisiongraph` is a **v2.1 CLI addition** (both syntaxes, `--path`
+  required, headless exit `1`) — it extends the phase-2 headless semantics.
+- The `tortoiseudiff` launcher uses the **file form** of §5.3's
+  `tortoiseudiff [file|-]` (temp `.diff` file) because `startDetached`
+  cannot feed stdin; this is within the contract and required by the
+  launcher mechanics ("never block the UI on tool exit").
 
 ## License
 

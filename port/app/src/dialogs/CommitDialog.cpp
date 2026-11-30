@@ -2,6 +2,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDir>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QItemSelectionModel>
@@ -16,6 +17,7 @@
 
 #include "gitservice.h"
 #include "commithistory.h"
+#include "toollauncher.h"
 #include "dialogs/IgnoreDialog.h"
 #include "models/StatusModel.h"
 
@@ -252,6 +254,11 @@ void CommitDialog::onFileContextMenu(const QPoint &pos)
     menu.addAction(tr("Ignore '%1' locally (.git/info/exclude)").arg(entry.path),
                    this, &CommitDialog::onIgnoreSelectedLocally);
     menu.addAction(tr("Ignore files with this extension..."), this, &CommitDialog::onIgnoreByExtension);
+    menu.addSeparator();
+    menu.addAction(tr("View diff in TortoiseUDiff"), this, &CommitDialog::onViewDiffInUdiff);
+    if (ToolLauncher::isImageFile(entry.path) && !entry.untracked()
+        && m_git->fileExistsInRevision(QStringLiteral("HEAD"), entry.path))
+        menu.addAction(tr("Compare images"), this, &CommitDialog::onCompareImages);
     menu.exec(m_fileTable->viewport()->mapToGlobal(pos));
 }
 
@@ -300,4 +307,71 @@ void CommitDialog::onIgnoreByExtension()
     IgnoreDialog dialog(m_git, pattern, this);
     dialog.exec();
     refreshStatus();
+}
+
+void CommitDialog::showDiffInUdiff(const QString &diff, const QString &context)
+{
+    // tortoiseudiff is started detached with the diff in a temp file (the
+    // app never blocks on the tool and does not track its lifetime).
+    QString error;
+    const QString diffFile = ToolLauncher::writeDiffTempFile(diff, &error);
+    if (diffFile.isEmpty()) {
+        QMessageBox::critical(this, tr("TortoiseUDiff"), error);
+        return;
+    }
+    const ToolLauncher::Launch launch = ToolLauncher::udiff(m_git->workDir(), diffFile);
+    if (!ToolLauncher::startDetached(launch)) {
+        QMessageBox::warning(this, tr("TortoiseUDiff"),
+                             ToolLauncher::missingToolMessage(QStringLiteral("tortoiseudiff")));
+        return;
+    }
+    m_statusLabel->setText(tr("Opened %1 in TortoiseUDiff.").arg(context));
+}
+
+void CommitDialog::onViewDiffInUdiff()
+{
+    const GitService::StatusEntry entry = selectedEntry();
+    if (entry.path.isEmpty())
+        return;
+
+    // "Staged or unstaged per current toggle": the staged checkbox of the
+    // row mirrors the index state, so a checked row shows the staged diff
+    // (--cached) and an unchecked one the work-tree diff.
+    const bool staged = entry.staged();
+    bool ok = false;
+    QString error;
+    const QString diff = m_git->pathDiff(entry.path, staged, &ok, &error);
+    if (!ok) {
+        QMessageBox::critical(this, tr("View diff"), error);
+        return;
+    }
+    showDiffInUdiff(diff, tr("%1 (%2)")
+                              .arg(entry.path,
+                                   staged ? tr("staged") : tr("unstaged")));
+}
+
+void CommitDialog::onCompareImages()
+{
+    const GitService::StatusEntry entry = selectedEntry();
+    if (entry.path.isEmpty() || !ToolLauncher::isImageFile(entry.path))
+        return;
+
+    // tortoiseidiff <head> <worktree>: the HEAD version is extracted into a
+    // temp file (the work-tree file is compared against it as-is).
+    QString error;
+    const QString headFile = ToolLauncher::writeRevisionTempFile(
+        m_git, QStringLiteral("HEAD"), entry.path, &error);
+    if (headFile.isEmpty()) {
+        QMessageBox::critical(this, tr("Compare images"), error);
+        return;
+    }
+    const QString worktreeFile = QDir(m_git->workDir()).filePath(entry.path);
+    const ToolLauncher::Launch launch = ToolLauncher::idiff(m_git->workDir(), headFile, worktreeFile);
+    if (!ToolLauncher::startDetached(launch)) {
+        QMessageBox::warning(this, tr("Compare images"),
+                             ToolLauncher::missingToolMessage(QStringLiteral("tortoiseidiff")));
+        return;
+    }
+    m_statusLabel->setText(tr("Comparing %1 (HEAD vs working tree) in TortoiseIDiff.")
+                               .arg(entry.path));
 }
