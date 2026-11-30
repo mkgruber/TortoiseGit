@@ -34,6 +34,7 @@
 
 #include "json.hpp"
 
+#include <charconv>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
@@ -1118,6 +1119,20 @@ int cmd_tag(const std::vector<std::string>& args, bool porcelain)
 	return verified.value().exit_code == 0 ? 0 : 1;
 }
 
+// Strict parse for reflog's -n/--max-count value: the whole argument must
+// be a non-negative decimal number — atoi() silently treated garbage as 0.
+bool parse_reflog_max(const std::string& text, int& value)
+{
+	int parsed = 0;
+	const char* begin = text.data();
+	const char* end = begin + text.size();
+	const std::from_chars_result result = std::from_chars(begin, end, parsed);
+	if (result.ec != std::errc{} || result.ptr != end || parsed < 0)
+		return false;
+	value = parsed;
+	return true;
+}
+
 int cmd_reflog(const std::vector<std::string>& args, bool porcelain)
 {
 	std::string ref = "HEAD";
@@ -1130,12 +1145,16 @@ int cmd_reflog(const std::vector<std::string>& args, bool porcelain)
 			continue;
 		if ((arg == "-n" || arg == "--max-count") && i + 1 < args.size())
 		{
-			max_entries = std::atoi(args[++i].c_str());
+			const std::string& value_text = args[++i];
+			if (!parse_reflog_max(value_text, max_entries))
+				return fail_usage("reflog: -n/--max-count expects a non-negative number, got '" + value_text + "'");
 			continue;
 		}
 		if (arg.rfind("--max-count=", 0) == 0)
 		{
-			max_entries = std::atoi(arg.substr(12).c_str());
+			const std::string value_text = arg.substr(12);
+			if (!parse_reflog_max(value_text, max_entries))
+				return fail_usage("reflog: --max-count expects a non-negative number, got '" + value_text + "'");
 			continue;
 		}
 		if (!arg.empty() && arg[0] == '-')

@@ -1,4 +1,13 @@
-# Shell scripts must keep LF line endings on checkout (executed in WSL/bash,
-# TESTENV.md section 2.2).  This overrides the repo-root `* -text` rule for
-# this subtree.
+# Line endings for the port/udiff component: text files are enforced to LF on
+# checkin and checkout — they are built and tested on Linux (WSL/CI, see
+# TESTENV.md section 2.2) — overriding the repo-root `* -text` rule for this
+# subtree. Note: tests/data/sample.diff is a test fixture whose EOLs are part
+# of the input data and is deliberately not covered by a rule.
 *.sh text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.hpp text eol=lf
+*.cmake text eol=lf
+CMakeLists.txt text eol=lf
+*.md text eol=lf
+.gitattributes text eol=lf

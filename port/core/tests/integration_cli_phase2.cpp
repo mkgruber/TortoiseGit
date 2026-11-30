@@ -103,6 +103,36 @@ TEST_CASE("cli phase2: reflog, ref and mv", "[integration][cli]")
 		CHECK(master.out.find("\"ref\":\"master\"") != std::string::npos);
 	}
 
+	SECTION("reflog -n strict parsing")
+	{
+		// valid positive values pass through and the limit applies
+		auto human = run_cli({"reflog", "-n", "1"}, repo.workdir_path());
+		REQUIRE(human.exit_code == 0);
+		CHECK(human.out.find("commit: second") != std::string::npos);
+		CHECK(human.out.find("commit: first") == std::string::npos);
+
+		REQUIRE(run_cli({"reflog", "--max-count", "1"}, repo.workdir_path()).exit_code == 0);
+		REQUIRE(run_cli({"reflog", "--max-count=2"}, repo.workdir_path()).exit_code == 0);
+
+		// zero is a valid limit: no entries, not an error
+		auto zero = run_cli({"reflog", "-n", "0"}, repo.workdir_path());
+		REQUIRE(zero.exit_code == 0);
+		CHECK(zero.out.empty());
+
+		// negative, non-numeric and out-of-range values are usage errors:
+		// exit 2 with a stderr message (atoi() silently treated them as 0)
+		for (const char* value : {"-1", "abc", "1x", "2.5", "", "99999999999"})
+		{
+			auto separate = run_cli({"reflog", "-n", value}, repo.workdir_path());
+			CHECK(separate.exit_code == 2);
+			CHECK(separate.err.find("usage error: reflog:") != std::string::npos);
+
+			auto equals = run_cli({"reflog", std::string{"--max-count="} + value}, repo.workdir_path());
+			CHECK(equals.exit_code == 2);
+			CHECK(equals.err.find("usage error: reflog:") != std::string::npos);
+		}
+	}
+
 	SECTION("ref listing")
 	{
 		REQUIRE(create_tag(repo.repo(), "snap", "annotated")); // via library

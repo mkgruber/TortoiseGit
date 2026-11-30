@@ -1,8 +1,12 @@
-# Line endings for the port/core component: shell scripts must stay LF
-# (they run inside WSL/Docker/CI Linux environments, see TESTENV.md §2.2).
+# Line endings for the port/core component: text files are enforced to LF on
+# checkin and checkout — they are built and tested on Linux (WSL/Docker/CI,
+# see TESTENV.md section 2.2) — overriding the repo-root `* -text` rule for
+# this subtree.
 *.sh text eol=lf
-*.cpp text
-*.hpp text
-*.txt text
-*.md text
-CMakeLists.txt text
+*.cpp text eol=lf
+*.h text eol=lf
+*.hpp text eol=lf
+*.cmake text eol=lf
+CMakeLists.txt text eol=lf
+*.md text eol=lf
+.gitattributes text eol=lf
