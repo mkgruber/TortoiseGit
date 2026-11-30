@@ -9,7 +9,7 @@ deliberately **out of scope** for Phase 1 — see the roadmap note at the end.)
 
 | Path | Purpose |
 |---|---|
-| `tortoisegit.desktop` | application menu entry (`Type=Application`, `Exec=tortoisegit about` per the CLI contract in PORTING.md section 5, `Categories=Development;RevisionControl;`). Passes `desktop-file-validate`. |
+| `tortoisegit.desktop` | application menu entry (`Type=Application`, `Exec=tortoisegit --command about` per the CLI contract in PORTING.md section 5 — the argument-less `tortoisegit` is equally valid, while a bare positional `about` is a usage error in the app's CLI; `Categories=Development;RevisionControl;`). Passes `desktop-file-validate`. |
 | `icons/hicolor/256x256/apps/tortoisegit.png` | the real TortoiseGit application icon, extracted from the project's own `src/Resources/Tortoise.ico` (GPL-2.0, same project — no new licensing introduced). |
 | `tools/extract-icon.py` | regenerates the PNG from `src/Resources/Tortoise.ico` byte-identically (stdlib only): `python3 port/packaging/tools/extract-icon.py` |
 | `install.sh` / `uninstall.sh` | POSIX shell, `set -eu`, shellcheck-clean; install or remove everything, user-level by default. |
