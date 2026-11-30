@@ -1,0 +1,10 @@
+# Line endings for the port/cache component: shell scripts must stay LF
+# (they run inside WSL/CI Linux environments, see TESTENV.md §2.2).
+*.sh text eol=lf
+*.service text eol=lf
+*.cpp text
+*.hpp text
+*.txt text
+*.md text
+*.json text
+CMakeLists.txt text
