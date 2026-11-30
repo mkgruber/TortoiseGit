@@ -9,7 +9,7 @@
 #     /mnt/d/Repos/tortoise_git/TortoiseGit_Agent1/port/core/scripts/wsl-build-and-test.sh
 #
 # Environment overrides:
-#   TGIT_BUILD_DIR      build directory (default: ~/build/core)
+#   TGIT_BUILD_DIR      build directory (default: ~/build/core2)
 #   TGIT_BUILD_JOBS     parallel jobs  (default: 6 — shared VM, keep it low)
 #   TGIT_BUILD_TYPE     CMake build type (default: Release)
 #   TGIT_CXX            compiler (default: g++; e.g. clang++)
@@ -19,7 +19,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SOURCE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-BUILD_DIR="${TGIT_BUILD_DIR:-$HOME/build/core}"
+BUILD_DIR="${TGIT_BUILD_DIR:-$HOME/build/core2}"
 JOBS="${TGIT_BUILD_JOBS:-6}"
 BUILD_TYPE="${TGIT_BUILD_TYPE:-Release}"
 CXX="${TGIT_CXX:-g++}"
