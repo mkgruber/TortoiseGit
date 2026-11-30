@@ -1,0 +1,48 @@
+[Desktop Entry]
+# TortoiseGit servicemenu for KDE Dolphin / Konqueror (Phase 1 Linux port).
+#
+# Install locations (see docs/port/INSTALL-LINUX.md and port/packaging/install.sh):
+#   ~/.local/share/kio/servicemenus/      user, KDE Plasma 6 (KF6)
+#   ~/.local/share/dolphin/servicemenus/  user, Dolphin >= 20.04 (KF5)
+#   /usr/local/share/{kio,dolphin}/servicemenus/   system-wide equivalents
+#   ~/.local/share/kservices5/ServiceMenus/       legacy (< 20.04)
+#
+# X-KDE-ServiceTypes is only required in the legacy kservices5 location but is
+# harmless (and ignored) in the current ones, so it is kept for portability.
+#
+# Servicemenus are static: they appear for every directory; the worktree check
+# and the launch of the tortoisegit app happen in tortoisegit-menu.sh
+# (PORTING.md section 5 CLI contract), which degrades gracefully when the app
+# is not installed.
+Type=Service
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+MimeType=inode/directory;
+Actions=tgit-about;tgit-commit;tgit-log;tgit-sync;tgit-settings;
+X-KDE-Priority=TopLevel
+X-KDE-Submenu=TortoiseGit
+Icon=tortoisegit
+
+[Desktop Action tgit-about]
+Name=About
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh about %F
+
+[Desktop Action tgit-commit]
+Name=Commit...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh commit %F
+
+[Desktop Action tgit-log]
+Name=Show Log...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh log %F
+
+[Desktop Action tgit-sync]
+Name=Sync...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh sync %F
+
+[Desktop Action tgit-settings]
+Name=Settings...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh settings %F

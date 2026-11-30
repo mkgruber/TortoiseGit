@@ -1,0 +1,6 @@
+# The Linux shell integration must check out with LF line endings: CRLF
+# breaks the scripts and the Python module when the repo is used from
+# WSL/Linux (TESTENV.md §2.2).  This overrides the repo-root `* -text` rule
+# for this subtree.
+* text=auto eol=lf
+*.png binary
