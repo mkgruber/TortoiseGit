@@ -57,7 +57,6 @@ jobs:
             slug: ubuntu2404
     container: ${{ matrix.image }}
     env:
-      TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
       DEBIAN_FRONTEND: noninteractive
     steps:
       - name: Checkout
@@ -78,6 +77,8 @@ jobs:
 
       - name: Build the .deb
         shell: bash
+        env:
+          TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
         run: |
           set -euxo pipefail
           sh port/packaging/deb/build-deb.sh "${{ matrix.label }}" 2>&1 | tee build-deb.log
@@ -85,6 +86,8 @@ jobs:
 
       - name: Install the built package and smoke-test it
         shell: bash
+        env:
+          TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
         run: |
           set -euxo pipefail
           pkg=$(find "$TGIT_PKG_WORKDIR/out" -type f -name '*.deb' -print -quit)
@@ -122,8 +125,6 @@ jobs:
             image: "fedora:43"
             slug: fedora43
     container: ${{ matrix.image }}
-    env:
-      TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -137,6 +138,8 @@ jobs:
 
       - name: Build the .rpm
         shell: bash
+        env:
+          TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
         run: |
           set -euxo pipefail
           sh port/packaging/rpm/build-rpm.sh "${{ matrix.label }}" 2>&1 | tee build-rpm.log
@@ -144,6 +147,8 @@ jobs:
 
       - name: Install the built package and smoke-test it
         shell: bash
+        env:
+          TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
         run: |
           set -euxo pipefail
           pkg=$(find "$TGIT_PKG_WORKDIR/out" -type f -name '*.rpm' -print -quit)
@@ -173,14 +178,14 @@ jobs:
   source:
     name: source tarball
     runs-on: ubuntu-latest
-    env:
-      TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Build the source tarball
         shell: bash
+        env:
+          TGIT_PKG_WORKDIR: ${{ runner.temp }}/tgit-pkg
         run: |
           set -euxo pipefail
           sh port/packaging/src/build-source-tarball.sh 2>&1 | tee build-src.log
