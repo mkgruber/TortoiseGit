@@ -64,6 +64,15 @@ if(EXISTS "${_blame_dir}")
     message(STATUS "translations: including port/blame/src")
 endif()
 
+# Structural note for COVERAGE.md — repo-relative, so the generated report
+# never contains machine-specific absolute paths.
+set(TORTOISEGIT_TEMPLATE_NOTE
+    "Template: lupdate over port/app/src, port/udiff/src, port/idiff/src")
+if(EXISTS "${_blame_dir}")
+    string(APPEND TORTOISEGIT_TEMPLATE_NOTE ", port/blame/src")
+endif()
+string(APPEND TORTOISEGIT_TEMPLATE_NOTE " (-locations none -no-obsolete)")
+
 set(TORTOISEGIT_TS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ts")
 set(TORTOISEGIT_PO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../Languages")
 set(TORTOISEGIT_QM_DIR "${CMAKE_CURRENT_BINARY_DIR}/qm")
@@ -102,7 +111,7 @@ if(TORTOISEGIT_PYTHON3)
                 --ts-dir "${TORTOISEGIT_TS_DIR}"
                 --languages ${TORTOISEGIT_TRANSLATION_LANGUAGES}
                 --report "${CMAKE_CURRENT_SOURCE_DIR}/COVERAGE.md"
-                --template-note "Template: lupdate over ${TORTOISEGIT_TRANSLATION_SOURCES}"
+                --template-note "${TORTOISEGIT_TEMPLATE_NOTE}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         COMMENT "po2ts: importing Languages/Tortoise_<lang>.po into ts/ (+ COVERAGE.md)"
         VERBATIM)

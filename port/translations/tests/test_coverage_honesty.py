@@ -46,13 +46,13 @@ def recompute(ts_path):
                 )
             elif "fuzzy" in todo:
                 stats["fuzzy"] += 1
-                assert (translation.text or "") == "", "fuzzy-skipped message kept text"
+                assert (translation.text or "").strip() == "", "fuzzy-skipped message kept text"
             elif "untranslated in the upstream" in todo:
                 stats["po_untranslated"] += 1
-                assert (translation.text or "") == ""
+                assert (translation.text or "").strip() == ""
             elif "no upstream" in todo:
                 stats["unmatched"] += 1
-                assert (translation.text or "") == ""
+                assert (translation.text or "").strip() == ""
             else:
                 raise AssertionError("unknown TODO marker: %r" % todo)
     return stats

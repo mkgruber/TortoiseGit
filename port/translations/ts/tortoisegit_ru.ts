@@ -938,6 +938,60 @@ This cannot be undone.</source>
         <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Find in blame (Ctrl+F, F3 next, Shift+F3 previous)</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Match case</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n parse issue(s)</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No parse issues.</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Requested line %1 is beyond the last line; highlighting line %2.</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not in any commit</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This line is not part of any commit (uncommitted local change).</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>boundary commit</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1/%2</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MergeDialog</name>
