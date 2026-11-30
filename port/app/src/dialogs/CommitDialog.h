@@ -2,7 +2,8 @@
 
 #include <QDialog>
 
-class GitService;
+#include "gitservice.h"
+
 class StatusModel;
 class QCheckBox;
 class QComboBox;
@@ -12,8 +13,10 @@ class QPushButton;
 class QTableView;
 
 // Commit dialog: working-tree changes on the left (staged checkboxes), a diff
-// of the selection on the right, message editor with recent-message history and
-// amend support at the bottom (mirrors the upstream CommitDlg).
+// of the selection on the right, message editor with recent-message history
+// (CommitHistory, last 25 messages) and amend support at the bottom, plus a
+// context menu on the file list to ignore files or extensions (mirrors the
+// upstream CommitDlg).
 class CommitDialog : public QDialog
 {
     Q_OBJECT
@@ -29,10 +32,16 @@ private slots:
     void onCommitClicked();
     void onAmendToggled(bool checked);
     void onRecentMessageChosen(int index);
+    void onFileContextMenu(const QPoint &pos);
+    void onIgnoreSelectedFile();
+    void onIgnoreSelectedLocally();
+    void onIgnoreByExtension();
 
 private:
     void loadRecentMessages();
     void appendRecentMessage(const QString &message);
+    GitService::StatusEntry selectedEntry() const;
+    void runIgnore(const QString &pattern, bool localOnly);
 
     GitService *m_git;
     StatusModel *m_model;

@@ -5,13 +5,16 @@
 
 #include "gitservice.h"
 
+class QCheckBox;
 class QLabel;
 class QLineEdit;
 class QTableWidget;
 
-// Settings dialog: a General tab editing user.name / user.email and an
-// Advanced tab with a searchable table of all git config entries
-// (mirrors the upstream TortoiseGit settings, git-config part).
+// Settings dialog: a General tab editing user.name / user.email, an
+// "External tools" tab editing the diff/merge tool configuration
+// (diff.tool, difftool.*, merge.tool, mergetool.*), and an Advanced tab
+// with a searchable table of all git config entries (mirrors the upstream
+// TortoiseGit settings, git-config part).
 class SettingsDialog : public QDialog
 {
     Q_OBJECT
@@ -22,13 +25,22 @@ public:
     // Reload all values from git config.
     void refresh();
 
+    // Writes the External tools tab to git config and validates it with a
+    // config read-back (round-trip). Public so the tests can drive it.
+    void saveExternalTools();
+
 private slots:
     void onSaveGeneralClicked();
     void onEditSelectedClicked();
     void onFilterChanged(const QString &text);
+    void onDiffToolChanged(const QString &text);
+    void onMergeToolChanged(const QString &text);
 
 private:
     void applyFilter(const QString &text);
+    void refreshExternalTools();
+    void refreshToolFields(QLineEdit *toolEdit, QLineEdit *pathEdit, QLineEdit *cmdEdit,
+                          const QString &toolKind);
 
     GitService *m_git;
     QLineEdit *m_nameEdit;
@@ -37,4 +49,13 @@ private:
     QTableWidget *m_configTable;
     QLabel *m_statusLabel;
     QList<GitService::ConfigEntry> m_configEntries;
+
+    // External tools tab
+    QLineEdit *m_diffToolEdit;
+    QLineEdit *m_difftoolPathEdit;
+    QLineEdit *m_difftoolCmdEdit;
+    QLineEdit *m_mergeToolEdit;
+    QLineEdit *m_mergetoolPathEdit;
+    QLineEdit *m_mergetoolCmdEdit;
+    QCheckBox *m_keepBackupCheck;
 };

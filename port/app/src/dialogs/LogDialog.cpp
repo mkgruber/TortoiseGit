@@ -1,5 +1,7 @@
 #include "dialogs/LogDialog.h"
 
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
@@ -18,8 +20,12 @@
 #include "gitservice.h"
 #include "models/LogModel.h"
 
-LogDialog::LogDialog(GitService *git, QWidget *parent)
-    : QDialog(parent), m_git(git)
+QString LogDialog::statusLabelText() const
+{
+    return m_statusLabel ? m_statusLabel->text() : QString();
+}
+
+LogDialog::LogDialog(GitService *git, QWidget *parent)    : QDialog(parent), m_git(git)
 {
     setObjectName(QStringLiteral("logDialog"));
     setWindowTitle(tr("TortoiseGit - Log (%1)").arg(git->workDir()));
@@ -143,7 +149,9 @@ void LogDialog::onContextMenu(const QPoint &pos)
 
     QMenu menu(this);
     menu.addAction(tr("Create branch at this revision..."), this, &LogDialog::onCreateBranchAtRevision);
-    menu.addAction(tr("Switch to this revision"), this, &LogDialog::onSwitchToRevision);
+    menu.addAction(tr("Create tag at this revision..."), this, &LogDialog::onCreateTagAtRevision);
+    menu.addAction(tr("Checkout this revision"), this, &LogDialog::onSwitchToRevision);
+    menu.addAction(tr("Copy SHA"), this, &LogDialog::onCopySha);
     menu.exec(m_logTable->viewport()->mapToGlobal(pos));
 }
 
@@ -190,4 +198,43 @@ void LogDialog::onSwitchToRevision()
     }
     m_model->reload();
     m_statusLabel->setText(tr("Switched to %1.").arg(entry.sha.left(8)));
+}
+
+void LogDialog::onCreateTagAtRevision()
+{
+    const QModelIndex index = m_logTable->currentIndex();
+    if (!index.isValid())
+        return;
+    const GitService::LogEntry entry = m_model->entry(index.row());
+
+    bool accepted = false;
+    const QString name = QInputDialog::getText(this, tr("Create tag"),
+                                                tr("Tag name:"), QLineEdit::Normal, QString(), &accepted);
+    if (!accepted || name.trimmed().isEmpty())
+        return;
+
+    // A message creates an annotated tag; leaving it empty creates a
+    // lightweight one (like the upstream tag dialog).
+    const QString message = QInputDialog::getMultiLineText(this, tr("Create tag"),
+        tr("Tag message (empty for a lightweight tag):"), QString(), &accepted);
+    if (!accepted)
+        return;
+
+    const GitService::Result r = m_git->createTag(name.trimmed(), entry.sha, message);
+    if (!r.ok()) {
+        QMessageBox::critical(this, tr("Create tag failed"), r.combinedError());
+        return;
+    }
+    m_model->reload();
+    m_statusLabel->setText(tr("Created tag '%1' at %2.").arg(name.trimmed(), entry.sha.left(8)));
+}
+
+void LogDialog::onCopySha()
+{
+    const QModelIndex index = m_logTable->currentIndex();
+    if (!index.isValid())
+        return;
+    const GitService::LogEntry entry = m_model->entry(index.row());
+    QGuiApplication::clipboard()->setText(entry.sha);
+    m_statusLabel->setText(tr("Copied %1 to the clipboard.").arg(entry.sha.left(8)));
 }

@@ -4,11 +4,25 @@
 namespace
 {
 
-const QStringList kCommands = {QStringLiteral("about"), QStringLiteral("commit"), QStringLiteral("log"),
-                              QStringLiteral("sync"), QStringLiteral("settings")};
+// Phase 1 (PORTING.md section 5) + phase 2 commands (ROADMAP-PHASE2.md 5.1).
+const QStringList kCommands = {
+    QStringLiteral("about"), QStringLiteral("commit"), QStringLiteral("log"),
+    QStringLiteral("sync"), QStringLiteral("settings"),
+    QStringLiteral("clone"), QStringLiteral("switch"), QStringLiteral("merge"),
+    QStringLiteral("rebase"), QStringLiteral("revert"), QStringLiteral("cleanup"),
+    QStringLiteral("resolve"), QStringLiteral("tag"), QStringLiteral("stash"),
+    QStringLiteral("rename"), QStringLiteral("ignore"), QStringLiteral("export"),
+};
 
-const QStringList kPathCommands = {QStringLiteral("commit"), QStringLiteral("log"), QStringLiteral("sync"),
-                                   QStringLiteral("settings")};
+// Every command except about (no repository needed) and clone (the path is
+// the not-yet-existing clone target, an optional prefill) needs a work tree.
+const QStringList kPathCommands = {
+    QStringLiteral("commit"), QStringLiteral("log"), QStringLiteral("sync"), QStringLiteral("settings"),
+    QStringLiteral("switch"), QStringLiteral("merge"), QStringLiteral("rebase"),
+    QStringLiteral("revert"), QStringLiteral("cleanup"), QStringLiteral("resolve"),
+    QStringLiteral("tag"), QStringLiteral("stash"), QStringLiteral("rename"),
+    QStringLiteral("ignore"), QStringLiteral("export"),
+};
 
 QString unquote(const QString &value)
 {
@@ -73,6 +87,14 @@ ParsedCommandLine parse(const QStringList &arguments)
                 command = value;
             else if (key == QLatin1String("path"))
                 path = unquote(value);
+            else if (key == QLatin1String("url"))
+                result.url = unquote(value);
+            else if (key == QLatin1String("from"))
+                result.from = unquote(value);
+            else if (key == QLatin1String("to"))
+                result.to = unquote(value);
+            else if (key == QLatin1String("pattern"))
+                result.pattern = unquote(value);
             else
                 result.errors << QStringLiteral("unknown option '--%1'").arg(key);
             continue;
@@ -104,6 +126,14 @@ ParsedCommandLine parse(const QStringList &arguments)
                 command = value;
             else if (key == QLatin1String("path"))
                 path = value;
+            else if (key == QLatin1String("url"))
+                result.url = value;
+            else if (key == QLatin1String("from"))
+                result.from = value;
+            else if (key == QLatin1String("to"))
+                result.to = value;
+            else if (key == QLatin1String("pattern"))
+                result.pattern = value;
             else
                 result.errors << QStringLiteral("unknown option '/%1'").arg(key);
             continue;
@@ -145,11 +175,30 @@ QString usageText()
         "  log         show the Log dialog (revision history)\n"
         "  sync        show the Sync dialog (fetch / pull / push)\n"
         "  settings    show the Settings dialog (git config)\n"
+        "Commands (phase 2):\n"
+        "  clone       show the Clone dialog (--url, --path prefill the target)\n"
+        "  switch      show the Switch dialog (checkout / switch branches)\n"
+        "  merge       show the Merge dialog (merge, conflicts listed afterwards)\n"
+        "  rebase      show the Rebase dialog (rebase onto a ref, abort action)\n"
+        "  revert      show the Revert dialog (restore selected paths)\n"
+        "  cleanup     show the Cleanup dialog (preview + git clean)\n"
+        "  resolve     show the Resolve dialog (conflicts, stage, git mergetool)\n"
+        "  tag         show the Tag manager (list / create / delete tags)\n"
+        "  stash       show the Stash manager (save / apply / pop / drop)\n"
+        "  rename      show the Rename dialog (--from / --to prefill)\n"
+        "  ignore      show the Ignore dialog (--pattern prefill)\n"
+        "  export      show the Export dialog (tar / zip / directory)\n"
         "\n"
         "Options:\n"
         "  /command:<cmd> | --command <cmd> | --command=<cmd>\n"
         "  /path:<dir>    | --path <dir>    | --path=<dir>\n"
-        "  --headless   run without GUI: only 'about' is supported; errors go to stderr\n"
+        "  /url:<url>     | --url <url>     | --url=<url>      (clone prefill)\n"
+        "  /from:<path>   | --from <path>   | --from=<path>    (rename prefill)\n"
+        "  /to:<path>     | --to <path>     | --to=<path>      (rename prefill)\n"
+        "  /pattern:<pat> | --pattern <pat> | --pattern=<pat>  (ignore prefill)\n"
+        "  --headless   run without GUI: 'about' prints the version; phase-1\n"
+        "               dialog commands exit 2, phase-2 dialog commands exit 1\n"
+        "               (no headless variant is implemented for them yet)\n"
         "  --help, -h   print this help text and exit\n"
         "  --version    print the version and exit\n"
         "\n"
