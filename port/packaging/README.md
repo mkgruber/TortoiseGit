@@ -67,13 +67,16 @@ component projects (`port/core`, `port/app`, `port/{udiff,idiff,blame,merge}`,
 unit (`/usr/share/systemd/user/`, no scriptlets — the CLI auto-starts the
 daemon), then `install.sh --system --prefix <staging>/usr`, then prune
 development-only files (headers, the unversioned `libtgitcore.so` symlink,
-the static archive, any generated `mimeinfo.cache`).  The packaging build
-passes `-DBUILD_SHARED_LIBS=ON` so `libtgitcore` is the versioned shared
-library the CMake project describes (`VERSION`/`SOVERSION` are set on the
-target) and the cache binaries link the same shipped library; the default
-(static) build of `port/core` is not affected.  `port/cache` builds
-`port/core` from the same checkout as a subproject (used as-is), so its
-staged library lands on the identical path — one file in the package.
+static archives, any generated `mimeinfo.cache`/`icon-theme.cache`).  The
+packaging build passes `-DBUILD_SHARED_LIBS=ON` to `port/core` so
+`libtgitcore` is the versioned shared library the CMake project describes
+(`VERSION`/`SOVERSION` are set on the target) and `tgit` links it
+dynamically; the default (static) build of `port/core` is not affected.
+`port/cache` builds `port/core` from the same checkout as a subproject
+(used as-is) with its default static helper library: `tgitcache` and
+`tgitcached` statically embed it (a shared helper would be an unversioned
+`libtgitcache.so` that no package ships), so their staged artifacts are
+just the two binaries.
 
 **Version.** 0.2.0 — parsed from the `project()` versions of all seven
 packaged component CMake projects, `port/{core,app,udiff,idiff,blame,merge,cache}`

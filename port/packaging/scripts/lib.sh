@@ -135,13 +135,13 @@ tgit_build_and_stage() {
     tgit_build_component build-blame blame -DTORTOISEBLAME_BUILD_TESTS=OFF || return 1
     tgit_build_component build-merge merge -DTORTOISEMERGE_BUILD_TESTS=OFF || return 1
     # port/cache builds port/core from the same checkout as a subproject
-    # (used as-is, never modified); with the shared library tgitcache and
-    # tgitcached link the same libtgitcore.so.0 the package ships (one code
-    # copy for every binary).  The sub-project's own install rules re-stage
-    # the identical library into the same path -- harmless, the package
-    # contains one copy of each file.
-    tgit_build_component build-cache cache \
-        -DBUILD_SHARED_LIBS=ON -DTGITCACHE_BUILD_TESTS=OFF || return 1
+    # (used as-is, never modified) and keeps its DEFAULT static helper
+    # library: tgitcache/tgitcached statically embed libtgitcache +
+    # libtgitcore and are self-contained (a shared build would create an
+    # unversioned libtgitcache.so that no package ships).  The subproject's
+    # own install rules only stage the identical static core archive --
+    # pruned below -- so the package carries the two binaries.
+    tgit_build_component build-cache cache -DTGITCACHE_BUILD_TESTS=OFF || return 1
 
     # port/translations: lrelease compiles ts/tortoisegit_<lang>.qm and the
     # CMake logic copies Qt's own qtbase_<lang>.qm next to it when the build
