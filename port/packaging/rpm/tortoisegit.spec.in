@@ -85,6 +85,9 @@ cp -a "%{tgit_staging}/." "%{buildroot}/"
 %{_datadir}/applications/tortoisegit.desktop
 %dir %{_datadir}/icons/hicolor/256x256/apps
 %{_datadir}/icons/hicolor/256x256/apps/tortoisegit.png
+%dir %{_datadir}/icons/hicolor/scalable
+%dir %{_datadir}/icons/hicolor/scalable/emblems
+%{_datadir}/icons/hicolor/scalable/emblems/tgit-*.svg
 %dir %{_datadir}/systemd
 %dir %{_datadir}/systemd/user
 %{_datadir}/systemd/user/tgitcached.service

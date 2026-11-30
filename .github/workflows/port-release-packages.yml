@@ -159,7 +159,7 @@ jobs:
           set -euxo pipefail
           dnf -y install gcc-c++ cmake ninja-build pkgconf-pkg-config \
             libgit2-devel qt6-qtbase-devel \
-            qt6-qttools qt6-qttranslations \
+            qt6-qttools-devel qt6-qttranslations \
             rpm-build git desktop-file-utils findutils
 
       - name: Build the .rpm

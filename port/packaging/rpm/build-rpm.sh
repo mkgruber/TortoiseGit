@@ -22,9 +22,9 @@
 #
 # Requires: root (rpmbuild records the ownership of the staged files),
 # rpmbuild (rpm-build), gcc-c++, cmake, ninja-build, pkg-config,
-# libgit2-devel, qt6-qtbase-devel, qt6-qttools (lrelease for the .qm
-# translations), qt6-qttranslations (Qt's own qtbase_<lang>.qm copies)
-# (see the CI workflow for the exact per-distro package sets).
+# libgit2-devel, qt6-qtbase-devel, qt6-qttools-devel (lrelease for the
+# .qm translations), qt6-qttranslations (Qt's own qtbase_<lang>.qm
+# copies) (see the CI workflow for the exact per-distro package sets).
 #
 # Note on openSUSE Leap 15: this script is distro-generic, but Leap 15.6
 # publishes Qt6 *runtime* libraries only (libQt6Core6 6.6.3) and no Qt6

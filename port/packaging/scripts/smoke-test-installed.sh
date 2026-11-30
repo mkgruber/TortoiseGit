@@ -158,11 +158,18 @@ for f in \
     /usr/share/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop \
     /usr/share/applications/tortoisegit.desktop \
     /usr/share/icons/hicolor/256x256/apps/tortoisegit.png \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-normal.svg \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-modified.svg \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-added.svg \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-deleted.svg \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-conflicted.svg \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-untracked.svg \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-repo-root.svg \
     /usr/share/systemd/user/tgitcached.service
 do
     [ -f "$f" ] || fail "installed integration file missing: $f"
 done
-pass "all shell-integration files present at their install paths"
+pass "all shell-integration files present at their install paths (incl. the tgit-* emblems and the systemd user unit)"
 
 # Translations (section B2 contract): every language of the starting set
 # must be installed where the app's language picker discovers them; Qt's

@@ -157,6 +157,7 @@ tgit_build_and_stage() {
     fi
     cmake -S "$SRC_DIR/port/translations" -B "$TGIT_PKG_WORKDIR/build-translations" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
         -DTORTOISEGIT_LRELEASE="$lrelease_bin" || return 1
     cmake --build "$TGIT_PKG_WORKDIR/build-translations" --parallel "$TGIT_PKG_JOBS" || return 1
     for lang in de es fr ru; do
@@ -194,10 +195,16 @@ tgit_build_and_stage() {
     # The static archive is of no use in a binary product package (and only
     # appears if someone overrides the shared build).
     find "$staging/usr" -type f -name 'libtgitcore.a' -exec rm -f -- {} +
-    # install.sh's best-effort update-desktop-database may have written a
-    # generated cache into the staging tree; it belongs to the target
-    # system, not to the package.
+    # install.sh's best-effort update-desktop-database / gtk-update-icon-cache
+    # may have written generated caches into the staging tree; they belong to
+    # the target system, not to the package.
     rm -f -- "$staging/usr/share/applications/mimeinfo.cache"
+    rm -f -- "$staging/usr/share/icons/hicolor/icon-theme.cache"
+    # Every component must stage below /usr (CMAKE_INSTALL_PREFIX); a stray
+    # usr/local would silently vanish from the packaged layout.
+    if [ -e "$staging/usr/local" ]; then
+        tgit_die "a component staged files outside /usr (found $staging/usr/local)"
+    fi
 
     # Sanity: the staged product must be complete before we package it.
     for f in \
@@ -216,6 +223,13 @@ tgit_build_and_stage() {
         "$staging/usr/share/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop" \
         "$staging/usr/share/applications/tortoisegit.desktop" \
         "$staging/usr/share/icons/hicolor/256x256/apps/tortoisegit.png" \
+        "$staging/usr/share/icons/hicolor/scalable/emblems/tgit-normal.svg" \
+        "$staging/usr/share/icons/hicolor/scalable/emblems/tgit-modified.svg" \
+        "$staging/usr/share/icons/hicolor/scalable/emblems/tgit-added.svg" \
+        "$staging/usr/share/icons/hicolor/scalable/emblems/tgit-deleted.svg" \
+        "$staging/usr/share/icons/hicolor/scalable/emblems/tgit-conflicted.svg" \
+        "$staging/usr/share/icons/hicolor/scalable/emblems/tgit-untracked.svg" \
+        "$staging/usr/share/icons/hicolor/scalable/emblems/tgit-repo-root.svg" \
         "$staging/usr/share/systemd/user/tgitcached.service"
     do
         [ -f "$f" ] || tgit_die "staged file missing after build/install: $f"
