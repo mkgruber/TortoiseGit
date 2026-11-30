@@ -1,0 +1,45 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index 1a2b3c4..5d6e7f8 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,6 +1,7 @@
+ #include <iostream>
+
+ int main()
+ {
+-    std::cout << "hello" << std::endl;
++    std::cout << "hello world" << std::endl;
++    return 0;
+ }
+@@ -10,4 +10,4 @@ void helper()
+ void helper()
+ {
+-    doStuff();
++    doOtherStuff();
+ }
+diff --git a/src/new.cpp b/src/new.cpp
+new file mode 100644
+index 0000000..a1b2c3d
+--- /dev/null
++++ b/src/new.cpp
+@@ -0,0 +1,4 @@
++#include "new.h"
++
++void NewClass::run() {}
++
+diff --git a/src/old_name.cpp b/src/renamed.cpp
+similarity index 90%
+rename from src/old_name.cpp
+rename to src/renamed.cpp
+index 1122334..5566778 100644
+--- a/src/old_name.cpp
++++ b/src/renamed.cpp
+@@ -2,4 +2,4 @@ int renamed()
+ int renamed()
+ {
+-    return 1;
++    return 2;
+ }
+diff --git a/img/logo.png b/img/logo.png
+index 8899aab..ccbbee0 100644
+Binary files a/img/logo.png and b/img/logo.png differ
