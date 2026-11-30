@@ -70,12 +70,12 @@ def test_roundtrip_lossless_for_matched_entries(po2ts, template_small, sample_po
         assert got[source] == expected, "numerus mismatch for %r: %r != %r" % (
             source, got[source], expected)
     # stats consistency
-    assert stats.ts_messages == 12
+    assert stats.ts_messages == 13
     assert stats.translated == 8
     assert stats.filled_now == 8
     assert stats.fuzzy_skipped == 1
     assert stats.po_untranslated == 1
-    assert stats.unmatched == 2
+    assert stats.unmatched == 3
     assert stats.plural_adapted == 2
     assert stats.po_accelerator == 1
     assert stats.po_obsolete == 1
@@ -112,7 +112,7 @@ def test_empty_msgstr_skipped_and_counted(po2ts, template_small, sample_po):
 
 def test_unmatched_strings_get_todo_marker(po2ts, template_small, sample_po):
     run_convert(po2ts, sample_po, template_small)
-    for source in ("Never matches anything", "Only here"):
+    for source in ("Never matches anything", "Only here", "Unmatched numerus"):
         assert todo_comment(template_small, source), "missing TODO marker for %r" % source
         root = ET.parse(str(template_small)).getroot()
         for _c in root.findall("context"):
@@ -120,7 +120,19 @@ def test_unmatched_strings_get_todo_marker(po2ts, template_small, sample_po):
                 if m.findtext("source") == source:
                     tr = m.find("translation")
                     assert tr.get("type") == "unfinished"
-                    assert (tr.text or "") == ""
+                    # numerus translations carry inter-element whitespace
+                    assert (tr.text or "").strip() == ""
+
+
+def test_unmatched_numerus_keeps_placeholders(po2ts, template_small, sample_po):
+    """Regression: a numerus message that stays untranslated must keep the
+    empty <numerusform> placeholders lupdate created (they must not be
+    stripped when the TODO marker is written)."""
+    run_convert(po2ts, sample_po, template_small)
+    got = translations_of(template_small)
+    assert got["Unmatched numerus"] == ["", ""], (
+        "numerus placeholders were dropped from an untranslated message"
+    )
 
 
 def test_crlf_po_files(po2ts, template_small, sample_po, tmp_path):
@@ -155,7 +167,7 @@ def test_plural_forms_mapped_to_qt_numerus(po2ts, template_small, tmp_path):
     got = translations_of(ts)
     assert got["%n file(s)"] == ["%n файл", "%n файла", "%n файлов"]
     assert stats.translated == 1
-    assert stats.ts_messages == 12
+    assert stats.ts_messages == 13
 
 
 def test_idempotent(po2ts, template_small, sample_po):
@@ -230,7 +242,7 @@ def test_cli_batch_mode_and_report(tmp_path, sample_po):
     ])
     assert r.returncode == 0, r.stderr
     text = report.read_text(encoding="utf-8")
-    assert "| xx | 12 | 8 |" in text
+    assert "| xx | 13 | 8 |" in text
     assert "tortoisegit_xx.ts" in text
 
 

@@ -16,10 +16,18 @@ import subprocess
 
 import pytest
 
-from conftest import MENU_HELPER, PACKAGING, REPO_ROOT
+from conftest import EMBLEM_ICON_DIR, MENU_HELPER, PACKAGING, REPO_ROOT
 
 INSTALL = os.path.join(PACKAGING, "install.sh")
 UNINSTALL = os.path.join(PACKAGING, "uninstall.sh")
+
+#: The tgit-* emblem icons installed next to the app icon (Wave B).
+EMBLEM_FILES = [
+    "icons/hicolor/scalable/emblems/%s.svg" % emblem
+    for emblem in ("tgit-normal", "tgit-modified", "tgit-added",
+                  "tgit-deleted", "tgit-conflicted", "tgit-untracked",
+                  "tgit-repo-root")
+]
 
 USER_FILES = [
     "nautilus-python/extensions/tortoisegit_nautilus.py",
@@ -28,7 +36,7 @@ USER_FILES = [
     "dolphin/servicemenus/org.tortoisegit.servicemenu.desktop",
     "applications/tortoisegit.desktop",
     "icons/hicolor/256x256/apps/tortoisegit.png",
-]
+] + EMBLEM_FILES
 
 
 def sandbox_env(tmp_path):
@@ -96,6 +104,47 @@ class TestInstallUserMode:
         foreign.write_text("# not ours\n")
         assert run_script(UNINSTALL, env=env).returncode == 0
         assert foreign.exists(), "must not remove other extensions"
+
+
+class TestEmblemIcons:
+    def test_emblem_svgs_are_valid_xml(self):
+        import xml.etree.ElementTree as ET
+        for rel in EMBLEM_FILES:
+            source = os.path.join(EMBLEM_ICON_DIR, os.path.basename(rel))
+            assert os.path.isfile(source), "missing source icon: %s" % source
+            tree = ET.parse(source)  # raises on malformed XML
+            assert tree.getroot().tag.endswith("svg")
+
+    def test_install_copies_emblems_idempotently(self, tmp_path):
+        env, data, _ = sandbox_env(tmp_path)
+        assert run_script(INSTALL, env=env).returncode == 0
+        first = (data / EMBLEM_FILES[0]).read_bytes()
+        assert run_script(INSTALL, env=env).returncode == 0
+        assert (data / EMBLEM_FILES[0]).read_bytes() == first
+        for rel in EMBLEM_FILES:
+            assert (data / rel).is_file()
+
+    def test_install_fails_when_emblem_missing(self, tmp_path):
+        # A source tree without the emblem icons must fail loudly instead
+        # of silently installing overlays that can never show up.
+        env, _, _ = sandbox_env(tmp_path)
+        root = tmp_path / "broken-tree"
+        packaging = root / "packaging"
+        for rel in ("install.sh", "tortoisegit.desktop",
+                    "icons/hicolor/256x256/apps/tortoisegit.png"):
+            dst = packaging / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(os.path.join(PACKAGING, rel), dst)
+        for rel in ("nautilus/tortoisegit_nautilus.py",
+                    "servicemenus/org.tortoisegit.servicemenu.desktop",
+                    "bin/tortoisegit-menu.sh"):
+            dst = root / "shell" / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(os.path.join(REPO_ROOT, "port", "shell", rel), dst)
+        # note: no shell/icons/hicolor/scalable/emblems/ in the broken tree
+        result = run_script(str(packaging / "install.sh"), env=env)
+        assert result.returncode != 0
+        assert "missing emblem icon" in result.stderr
 
 
 class TestSystemMode:

@@ -9,7 +9,7 @@ touched by this component).
 Pipeline (inputs are read-only):
 
 ```
-port/{app,udiff,idiff}/src  --lupdate6-->  ts/tortoisegit_<lang>.ts  <--po2ts--  Languages/Tortoise_<lang>.po
+port/{app,udiff,idiff,blame}/src  --lupdate6-->  ts/tortoisegit_<lang>.ts  <--po2ts--  Languages/Tortoise_<lang>.po
 ts/tortoisegit_<lang>.ts   --lrelease6-> qm/tortoisegit_<lang>.qm (+ qtbase_<lang>.qm copies) --install--> share/tortoisegit/translations/
 ```
 
@@ -28,7 +28,7 @@ CMake targets:
 
 | Target | What it does |
 |---|---|
-| `update_ts` | `lupdate6` over `port/{app,udiff,idiff}/src` (+ `port/blame/src` once it exists) → refreshes all `ts/tortoisegit_<lang>.ts` (`-locations none -no-obsolete`, keeps existing translations) |
+| `update_ts` | `lupdate6` over `port/{app,udiff,idiff,blame}/src` → refreshes all `ts/tortoisegit_<lang>.ts` (`-locations none -no-obsolete`, keeps existing translations) |
 | `import_po` | `scripts/po2ts.py` batch import of `Languages/Tortoise_<lang>.po` into `ts/` + regenerates `COVERAGE.md` |
 | `translations_release` (in `ALL`) | `lrelease6` per language → `build/qm/tortoisegit_<lang>.qm`; copies system `qtbase_<lang>.qm` when available (Debian: `qt6-translations-l10n`) |
 | `install` | installs all `.qm` into `share/tortoisegit/translations/` |
@@ -66,10 +66,10 @@ per-language breakdowns: [COVERAGE.md](COVERAGE.md).
 
 | Language | Messages | Translated | Fuzzy skipped | Untranslated upstream | No upstream match | Coverage |
 |---|---|---|---|---|---|---|
-| de | 451 | 94 | 0 | 0 | 357 | 20.8% |
-| es | 451 | 94 | 0 | 0 | 357 | 20.8% |
-| fr | 451 | 94 | 0 | 0 | 357 | 20.8% |
-| ru | 451 | 94 | 0 | 0 | 357 | 20.8% |
+| de | 421 | 86 | 0 | 0 | 335 | 20.4% |
+| es | 421 | 86 | 0 | 0 | 335 | 20.4% |
+| fr | 421 | 86 | 0 | 0 | 335 | 20.4% |
+| ru | 421 | 86 | 0 | 0 | 335 | 20.4% |
 
 The coverage is intentionally honest: the port's Qt UI text is re-authored
 prose, not a copy of the MFC resources, so only strings that exist verbatim

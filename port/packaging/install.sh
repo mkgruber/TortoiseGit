@@ -1,6 +1,6 @@
 #!/bin/sh
-# install.sh -- user-level installer for the TortoiseGit Phase 1 Linux port
-# (shell integration + packaging, owned by Agent 3).
+# install.sh -- user-level installer for the TortoiseGit Linux port
+# (shell integration + packaging).
 #
 # Installs, by default for the current user:
 #   * the Nautilus/Nemo context-menu extension
@@ -12,6 +12,8 @@
 #   * the application menu entry and icon
 #       -> $XDG_DATA_HOME/applications/tortoisegit.desktop
 #       -> $XDG_DATA_HOME/icons/hicolor/256x256/apps/tortoisegit.png
+#   * the tgit-* overlay emblem icons (Nautilus context emblems, Wave B)
+#       -> $XDG_DATA_HOME/icons/hicolor/scalable/emblems/tgit-*.svg
 #   * the shared launcher helper
 #       -> $XDG_BIN_HOME/tortoisegit-menu.sh
 #
@@ -80,12 +82,28 @@ fi
 EXTENSION=$SHELL_DIR/nautilus/tortoisegit_nautilus.py
 SERVICEMENU=$SHELL_DIR/servicemenus/org.tortoisegit.servicemenu.desktop
 MENU_HELPER=$SHELL_DIR/bin/tortoisegit-menu.sh
+EMBLEM_DIR=$SHELL_DIR/icons/hicolor/scalable/emblems
 APP_DESKTOP=$SCRIPT_DIR/tortoisegit.desktop
 APP_ICON=$SCRIPT_DIR/icons/hicolor/256x256/apps/tortoisegit.png
 
 for f in "$EXTENSION" "$SERVICEMENU" "$MENU_HELPER" "$APP_DESKTOP" "$APP_ICON"; do
     if [ ! -f "$f" ]; then
         printf 'install.sh: missing source file: %s\n' "$f" >&2
+        exit 1
+    fi
+done
+EMBLEMS='
+tgit-normal
+tgit-modified
+tgit-added
+tgit-deleted
+tgit-conflicted
+tgit-untracked
+tgit-repo-root
+'
+for emblem in $EMBLEMS; do
+    if [ ! -f "$EMBLEM_DIR/$emblem.svg" ]; then
+        printf 'install.sh: missing emblem icon: %s.svg\n' "$emblem" >&2
         exit 1
     fi
 done
@@ -108,11 +126,22 @@ install_file "$SERVICEMENU" "$DATA_DIR/kio/servicemenus/org.tortoisegit.servicem
 install_file "$SERVICEMENU" "$DATA_DIR/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop"
 install_file "$APP_DESKTOP" "$DATA_DIR/applications/tortoisegit.desktop"
 install_file "$APP_ICON" "$DATA_DIR/icons/hicolor/256x256/apps/tortoisegit.png"
+for emblem in $EMBLEMS; do
+    install_file "$EMBLEM_DIR/$emblem.svg" \
+        "$DATA_DIR/icons/hicolor/scalable/emblems/$emblem.svg"
+done
 install_file "$MENU_HELPER" "$BIN_DIR/tortoisegit-menu.sh" 0755
 
 # Best-effort cache refreshes; failures are not fatal.
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$DATA_DIR/applications" || :
+fi
+# Refresh the icon cache so freshly installed emblems resolve immediately
+# (GTK also scans the directories when no cache exists).
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -f -t "$DATA_DIR/icons/hicolor" || :
+elif command -v update-icon-caches >/dev/null 2>&1; then
+    update-icon-caches "$DATA_DIR/icons/hicolor" || :
 fi
 for builder in kbuildsycoca6 kbuildsycoca5; do
     if command -v "$builder" >/dev/null 2>&1; then
@@ -134,4 +163,9 @@ Done. To activate:
 The TortoiseGit submenu appears on right click inside git worktrees.  It
 requires the tortoisegit app (built from port/app); without it the entries
 are shown disabled (Nautilus) or report that the app is missing.
+
+The tgit-* overlay emblems (Nautilus/Nemo) appear on registered worktrees
+and require the tgitcache status cache CLI (built from port/cache): the
+extension registers a worktree with the cache the first time the TortoiseGit
+menu is opened in it.  Without tgitcache there are simply no emblems.
 EOF
