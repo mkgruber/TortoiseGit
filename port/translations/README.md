@@ -66,10 +66,10 @@ per-language breakdowns: [COVERAGE.md](COVERAGE.md).
 
 | Language | Messages | Translated | Fuzzy skipped | Untranslated upstream | No upstream match | Coverage |
 |---|---|---|---|---|---|---|
-| de | 411 | 86 | 0 | 0 | 325 | 20.9% |
-| es | 411 | 86 | 0 | 0 | 325 | 20.9% |
-| fr | 411 | 86 | 0 | 0 | 325 | 20.9% |
-| ru | 411 | 86 | 0 | 0 | 325 | 20.9% |
+| de | 451 | 94 | 0 | 0 | 357 | 20.8% |
+| es | 451 | 94 | 0 | 0 | 357 | 20.8% |
+| fr | 451 | 94 | 0 | 0 | 357 | 20.8% |
+| ru | 451 | 94 | 0 | 0 | 357 | 20.8% |
 
 The coverage is intentionally honest: the port's Qt UI text is re-authored
 prose, not a copy of the MFC resources, so only strings that exist verbatim

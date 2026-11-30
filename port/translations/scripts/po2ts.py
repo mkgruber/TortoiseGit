@@ -327,6 +327,17 @@ def _serialize(elem, level, out, top=False):
         else:
             out.append("%s<%s%s>%s</%s>" % (indent, elem.tag, attrs, _esc_text(text), elem.tag))
         return
+    if elem.tag == "translation":
+        # <translation> children (plural <numerusform> forms) stay inline on
+        # one line: line breaks around an indented child would leave
+        # translation.text holding that whitespace after a re-parse, which
+        # the honesty checks reject for unfinished entries.
+        inline = "".join(
+            "<%s>%s</%s>" % (ch.tag, _esc_text(ch.text or ""), ch.tag)
+            for ch in children
+        )
+        out.append("%s<%s%s>%s</%s>" % (indent, elem.tag, attrs, inline, elem.tag))
+        return
     out.append("%s<%s%s>" % (indent, elem.tag, attrs))
     # lupdate does not indent <context> below <TS>: children of the root
     # element stay on the root's own level.
@@ -390,6 +401,11 @@ def _set_unfinished(message, translation, reason):
     translation.text = ""
     for child in list(translation):
         translation.remove(child)
+    if message.get("numerus") == "yes":
+        # A numerus message must keep at least one <numerusform> element
+        # (Qt Linguist and the ts-validity test expect the plural form
+        # container even for unfinished translations).
+        ET.SubElement(translation, "numerusform")
     comment = ET.Element("translatorcomment")
     comment.text = "TODO: " + reason
     source = message.find("source")
