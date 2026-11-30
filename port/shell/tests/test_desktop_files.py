@@ -22,6 +22,8 @@ import subprocess
 import pytest
 
 from conftest import (
+    EXPECTED_CLONE_COMMAND,
+    EXPECTED_CLONE_LABEL,
     EXPECTED_COMMANDS,
     EXPECTED_LABELS,
     PACKAGING,
@@ -92,10 +94,14 @@ class TestServicemenu:
         assert entry["Icon"] == "tortoisegit"
 
         actions = [a for a in entry["Actions"].split(";") if a]
-        assert actions == ["tgit-" + c for c in EXPECTED_COMMANDS]
+        # Clone first (it needs no worktree), then the worktree commands.
+        assert actions == \
+            ["tgit-" + EXPECTED_CLONE_COMMAND] + \
+            ["tgit-" + c for c in EXPECTED_COMMANDS]
 
-        for action, command, label in zip(actions, EXPECTED_COMMANDS,
-                                          EXPECTED_LABELS):
+        commands = [EXPECTED_CLONE_COMMAND] + EXPECTED_COMMANDS
+        labels = [EXPECTED_CLONE_LABEL] + EXPECTED_LABELS
+        for action, command, label in zip(actions, commands, labels):
             section = parser["Desktop Action " + action]
             # Identifiers: only alphanumeric and '-' (same rule
             # desktop-file-validate enforces for Actions).
@@ -106,12 +112,14 @@ class TestServicemenu:
 
     def test_servicemenu_commands_match_nautilus_module(self, monkeypatch):
         """Single source of truth: the servicemenu offers exactly the commands
-        the Nautilus extension offers (same order, same labels)."""
+        the Nautilus extension offers (clone first, then the worktree
+        commands; same order, same labels)."""
         module = load_extension(monkeypatch)
-        commands = [c for c, _ in module.COMMANDS]
-        labels = [l for _, l in module.COMMANDS]
-        assert commands == EXPECTED_COMMANDS
-        assert labels == EXPECTED_LABELS
+        commands = [module.CLONE_COMMAND[0]] + [c for c, _ in module.COMMANDS]
+        labels = [module.CLONE_COMMAND[1]] + [l for _, l in module.COMMANDS]
+        assert commands == \
+            [EXPECTED_CLONE_COMMAND] + EXPECTED_COMMANDS
+        assert labels == [EXPECTED_CLONE_LABEL] + EXPECTED_LABELS
 
         parser = read_ini(SERVICEMENU)
         actions = [a for a in parser["Desktop Entry"]["Actions"].split(";")

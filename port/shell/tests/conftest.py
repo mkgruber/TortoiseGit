@@ -29,10 +29,26 @@ MENU_HELPER = os.path.join(PORT_SHELL, "bin", "tortoisegit-menu.sh")
 SERVICEMENU = os.path.join(PORT_SHELL, "servicemenus",
                             "org.tortoisegit.servicemenu.desktop")
 PACKAGING = os.path.join(REPO_ROOT, "port", "packaging")
+#: Source dir of the tgit-* emblem icons (installed by install.sh).
+EMBLEM_ICON_DIR = os.path.join(PORT_SHELL, "icons", "hicolor", "scalable",
+                               "emblems")
 
-# The five Phase 1 commands in display order (PORTING.md section 5).
-EXPECTED_COMMANDS = ["about", "commit", "log", "sync", "settings"]
-EXPECTED_LABELS = ["About", "Commit...", "Show Log...", "Sync...", "Settings..."]
+# The sixteen worktree commands of the submenu in display order (the five
+# Phase 1 commands plus the twelve Wave A app commands, ROADMAP-PHASE2.md
+# section 5.1), plus Clone which is offered on the background of
+# non-worktree directories.
+EXPECTED_COMMANDS = [
+    "commit", "log", "sync", "switch", "merge", "rebase", "revert",
+    "cleanup", "resolve", "tag", "stash", "rename", "ignore", "export",
+    "settings", "about",
+]
+EXPECTED_LABELS = [
+    "Commit...", "Show Log...", "Sync...", "Switch/Checkout...", "Merge...",
+    "Rebase...", "Revert...", "Cleanup", "Resolve...", "Tag...", "Stash...",
+    "Rename...", "Ignore...", "Export...", "Settings...", "About",
+]
+EXPECTED_CLONE_COMMAND = "clone"
+EXPECTED_CLONE_LABEL = "Clone..."
 
 
 # --------------------------------------------------------------------------
@@ -98,6 +114,10 @@ class FakeMenuProvider:
     """Stand-in for the Nautilus.MenuProvider interface."""
 
 
+class FakeInfoProvider:
+    """Stand-in for the Nautilus.InfoProvider interface."""
+
+
 class FakeGObjectBase:
     """Stand-in for GObject.GObject."""
 
@@ -109,6 +129,7 @@ class FakeFileInfo:
         self._uri = uri
         self._is_directory = is_directory
         self._is_gone = is_gone
+        self.emblems = []
 
     def get_uri(self):
         return self._uri
@@ -121,6 +142,10 @@ class FakeFileInfo:
 
     def is_gone(self):
         return self._is_gone
+
+    def add_emblem(self, emblem_name):
+        """Record an emblem like Nautilus.FileInfo.add_emblem."""
+        self.emblems.append(emblem_name)
 
 
 def make_file_info(path, is_directory=None, is_gone=False):
@@ -152,6 +177,7 @@ def install_stub_gi(monkeypatch):
     nautilus.MenuItem = FakeMenuItem
     nautilus.Menu = FakeMenu
     nautilus.MenuProvider = FakeMenuProvider
+    nautilus.InfoProvider = FakeInfoProvider
     gobject = types.ModuleType("gi.repository.GObject")
     gobject.GObject = FakeGObjectBase
     repository.Nautilus = nautilus
@@ -193,8 +219,18 @@ def load_extension(monkeypatch):
 
 @pytest.fixture
 def extension(monkeypatch):
-    """The extension module imported against the stubbed Nautilus binding."""
-    return load_extension(monkeypatch)
+    """The extension module imported against the stubbed Nautilus binding.
+
+    Hermetic by default: the module's cache binary name is redirected to a
+    sentinel that is never on PATH, so overlay/menu tests cannot spawn a
+    real ``tgitcache`` that happens to be installed on the test machine.
+    Overlay tests install the ``fake_tgitcache`` stub and re-enable the
+    real name (see test_overlays.py).
+    """
+    module = load_extension(monkeypatch)
+    monkeypatch.setattr(module, "TGITCACHE_BINARY",
+                        "tgitcache-hermetic-suite-sentinel")
+    return module
 
 
 @pytest.fixture
@@ -271,3 +307,98 @@ def app_missing(monkeypatch):
     assert git, "git must be available for these tests"
     monkeypatch.setenv("PATH", os.path.dirname(git))
     assert shutil.which("tortoisegit") is None
+
+
+def _read_log_lines(path):
+    if not path.exists():
+        return []
+    return [line for line in path.read_text().split("\n") if line]
+
+
+@pytest.fixture
+def fake_tgitcache(tmp_path, monkeypatch):
+    """A fake ``tgitcache`` binary on PATH implementing the section 5.2 query
+    contract (ROADMAP-PHASE2.md):
+
+    * ``register <path>``   -> recorded, exit 0 (idempotent server side)
+    * ``status <path>``     -> recorded; prints the JSON array from the
+      status file when the worktree is "registered" (the file exists),
+      exit 1 otherwise ("not a worktree / unregistered")
+    * anything else         -> exit 2 (usage)
+
+    The register spawn from the extension is fire-and-forget, so the fixture
+    exposes polling accessors like ``fake_app``.
+    """
+    bindir = tmp_path / "fake-tgitcache-bin"
+    bindir.mkdir()
+    logdir = tmp_path / "tgitcache-logs"
+    logdir.mkdir()
+    register_log = logdir / "register.log"
+    status_log = logdir / "status.log"
+    status_file = logdir / "status.json"
+    stub = bindir / "tgitcache"
+    # NOTE: built by plain concatenation (no %-interpolation): the shell
+    # script below is data, not a format string.  Paths are single-quoted.
+    stub.write_text(
+        "#!/bin/sh\n"
+        "case \"$1\" in\n"
+        "  register)\n"
+        "    shift\n"
+        "    printf '%s\\n' \"$*\" >> '" + str(register_log) + "'\n"
+        "    exit 0\n"
+        "    ;;\n"
+        "  status)\n"
+        "    shift\n"
+        "    printf '%s\\n' \"$*\" >> '" + str(status_log) + "'\n"
+        "    if [ -f '" + str(status_file) + "' ]; then\n"
+        "      cat '" + str(status_file) + "'\n"
+        "      exit 0\n"
+        "    fi\n"
+        "    exit 1\n"
+        "    ;;\n"
+        "  *)\n"
+        "    exit 2\n"
+        "    ;;\n"
+        "esac\n")
+    stub.chmod(0o755)
+    monkeypatch.setenv("PATH",
+                       str(bindir) + os.pathsep + os.environ.get("PATH", ""))
+
+    def set_status(json_text):
+        """Make `status` answer with *json_text* (worktree registered)."""
+        status_file.write_text(json_text)
+
+    def make_unregistered():
+        """Make `status` exit 1 (not a worktree / unregistered)."""
+        if status_file.exists():
+            status_file.unlink()
+
+    def registered_paths(timeout=5.0):
+        deadline = time.time() + timeout
+        lines = _read_log_lines(register_log)
+        while time.time() < deadline and not lines:
+            time.sleep(0.05)
+            lines = _read_log_lines(register_log)
+        return lines
+
+    def wait_for_register(count=1, timeout=5.0):
+        """Poll until *count* register calls were recorded."""
+        deadline = time.time() + timeout
+        lines = _read_log_lines(register_log)
+        while time.time() < deadline and len(lines) < count:
+            time.sleep(0.05)
+            lines = _read_log_lines(register_log)
+        return lines
+
+    def status_queries():
+        return _read_log_lines(status_log)
+
+    return SimpleNamespace(
+        path=stub,
+        status_file=status_file,
+        set_status=set_status,
+        make_unregistered=make_unregistered,
+        registered_paths=registered_paths,
+        wait_for_register=wait_for_register,
+        status_queries=status_queries,
+    )

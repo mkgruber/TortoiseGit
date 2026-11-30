@@ -13,7 +13,7 @@ import subprocess
 
 import pytest
 
-from conftest import MENU_HELPER
+from conftest import EXPECTED_COMMANDS, MENU_HELPER
 
 
 def run_helper(*args, cwd=None, extra_path=None):
@@ -33,14 +33,13 @@ class TestHappyPath:
         argv = fake_app.wait_for(1)[0]
         assert argv == ["--command", "commit", "--path", str(git_repo)]
 
-    def test_all_five_commands(self, git_repo, fake_app):
-        for command in ("about", "commit", "log", "sync", "settings"):
+    def test_all_worktree_commands(self, git_repo, fake_app):
+        for command in EXPECTED_COMMANDS:
             result = run_helper(command, git_repo)
             assert result.returncode == 0, result.stderr
-        argvs = fake_app.wait_for(5)
+        argvs = fake_app.wait_for(len(EXPECTED_COMMANDS))
         # Launches are detached; compare order-independent.
-        assert {argv[1] for argv in argvs} == \
-            {"about", "commit", "log", "sync", "settings"}
+        assert {argv[1] for argv in argvs} == set(EXPECTED_COMMANDS)
         for argv in argvs:
             assert argv[0] == "--command"
             assert argv[2:4] == ["--path", str(git_repo)]
@@ -96,6 +95,85 @@ class TestHappyPath:
         assert paths == {str(r.resolve()) for r in repos}
 
 
+class TestClone:
+    """Clone needs no worktree (ROADMAP-PHASE2.md section 5.1): the clicked
+    directory is the clone dialog's path."""
+
+    def test_clone_in_plain_directory(self, tmp_path, fake_app):
+        plain = tmp_path / "plain"
+        plain.mkdir()
+        result = run_helper("clone", plain)
+        assert result.returncode == 0, result.stderr
+        argv = fake_app.wait_for(1)[0]
+        assert argv == ["--command", "clone", "--path", str(plain)]
+
+    def test_clone_default_path_is_cwd(self, tmp_path, fake_app):
+        plain = tmp_path / "plain"
+        plain.mkdir()
+        result = run_helper("clone", cwd=plain)
+        assert result.returncode == 0, result.stderr
+        argv = fake_app.wait_for(1)[0]
+        assert argv == ["--command", "clone", "--path", str(plain)]
+
+    def test_clone_works_in_a_worktree_directory_too(self, git_repo,
+                                                      fake_app):
+        result = run_helper("clone", git_repo)
+        assert result.returncode == 0, result.stderr
+        argv = fake_app.wait_for(1)[0]
+        assert argv == ["--command", "clone", "--path", str(git_repo)]
+
+    def test_two_directories_launch_twice(self, tmp_path, fake_app):
+        one = tmp_path / "one"
+        two = tmp_path / "two"
+        one.mkdir()
+        two.mkdir()
+        result = run_helper("clone", one, two)
+        assert result.returncode == 0, result.stderr
+        argvs = fake_app.wait_for(2)
+        assert {argv[3] for argv in argvs} == {str(one), str(two)}
+
+
+class TestSelectionPrefill:
+    """rename/ignore prefill the selected file (section 5.1 flags)."""
+
+    def test_rename_prefills_from(self, git_repo, fake_app):
+        result = run_helper("rename", git_repo / "hello.txt")
+        assert result.returncode == 0, result.stderr
+        argv = fake_app.wait_for(1)[0]
+        assert argv == ["--command", "rename", "--path", str(git_repo),
+                        "--from", "hello.txt"]
+
+    def test_ignore_prefills_pattern(self, git_repo, fake_app):
+        result = run_helper("ignore", git_repo / "hello.txt")
+        assert result.returncode == 0, result.stderr
+        argv = fake_app.wait_for(1)[0]
+        assert argv == ["--command", "ignore", "--path", str(git_repo),
+                        "--pattern", "hello.txt"]
+
+    def test_rename_in_subdirectory_uses_repo_relative_path(
+            self, git_repo, fake_app):
+        sub = git_repo / "sub"
+        sub.mkdir()
+        (sub / "nested.txt").write_text("x\n")
+        result = run_helper("rename", sub / "nested.txt")
+        assert result.returncode == 0, result.stderr
+        argv = fake_app.wait_for(1)[0]
+        assert argv == ["--command", "rename", "--path", str(git_repo),
+                        "--from", "sub/nested.txt"]
+
+    def test_no_prefill_for_directory_selection(self, git_repo, fake_app):
+        result = run_helper("ignore", git_repo)
+        assert result.returncode == 0, result.stderr
+        argv = fake_app.wait_for(1)[0]
+        assert argv == ["--command", "ignore", "--path", str(git_repo)]
+
+    def test_other_commands_get_no_prefill(self, git_repo, fake_app):
+        result = run_helper("commit", git_repo / "hello.txt")
+        assert result.returncode == 0, result.stderr
+        argv = fake_app.wait_for(1)[0]
+        assert argv == ["--command", "commit", "--path", str(git_repo)]
+
+
 class TestDegradation:
     def test_not_a_worktree(self, tmp_path, fake_app):
         plain = tmp_path / "plain"
@@ -140,7 +218,10 @@ class TestUsage:
         result = run_helper("--help")
         assert result.returncode == 0
         assert "Usage" in result.stdout
-        for command in ("about", "commit", "log", "sync", "settings"):
+        for command in ("clone", "switch", "merge", "rebase", "revert",
+                        "cleanup", "resolve", "tag", "stash", "rename",
+                        "ignore", "export", "about", "commit", "log",
+                        "sync", "settings"):
             assert command in result.stdout
 
     def test_version(self):

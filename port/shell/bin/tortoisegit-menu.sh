@@ -1,15 +1,21 @@
 #!/bin/sh
 # tortoisegit-menu.sh -- shared launcher helper for the TortoiseGit shell
-# integration (Phase 1 Linux port).
+# integration (Linux port).
 #
 # Used by the KDE Dolphin / Konqueror servicemenu entries and usable from any
 # other launcher that can run a command.  Mirroring the Windows architecture
 # (TortoiseShell*.dll -> TortoiseProc.exe), this script implements no git
 # features: it resolves the git worktree for the given path(s) with
 # `git rev-parse --show-toplevel` and execs the `tortoisegit` GUI app per the
-# CLI contract in PORTING.md section 5:
+# CLI contracts (PORTING.md section 5 + ROADMAP-PHASE2.md section 5.1):
 #
 #     tortoisegit --command <command> --path <worktree-root>
+#     tortoisegit --command rename --path <worktree> --from <repo-relative path>
+#     tortoisegit --command ignore --path <worktree> --pattern <repo-relative path>
+#
+# `clone` needs no worktree: it launches with the clicked directory as the
+# clone dialog's path (the clone target).  `rename`/`ignore` prefill the
+# selected file (section 5.1 prefill flags) when a single file is selected.
 #
 # The app is built from port/app.  When it is not installed on PATH the script
 # reports that (desktop notification when notify-send is available) and exits
@@ -18,7 +24,8 @@
 # Usage:
 #     tortoisegit-menu.sh <command> [path ...]
 #
-# Commands: about commit log sync settings
+# Commands: clone, about, commit, log, sync, switch, merge, rebase, revert,
+#           cleanup, resolve, tag, stash, rename, ignore, export, settings
 # Exit codes: 0 launched, 1 runtime error (not a worktree, app missing),
 #             2 usage error.
 #
@@ -36,7 +43,11 @@ Usage: tortoisegit-menu.sh <command> [path ...]
 Launch the TortoiseGit GUI app for each git worktree containing the given
 path(s):  tortoisegit --command <command> --path <worktree-root>
 
-Commands: about, commit, log, sync, settings
+Commands: clone (no worktree needed; the clicked directory is the clone
+target), about, commit, log, sync, switch, merge, rebase, revert, cleanup,
+resolve, tag, stash, rename, ignore, export, settings
+
+rename/ignore prefill a single selected file via --from/--pattern.
 
 Options:
   -h, --help     show this help and exit
@@ -82,8 +93,14 @@ fi
 command_name=$1
 shift
 
+needs_worktree=1
 case "$command_name" in
-    about|commit|log|sync|settings)
+    clone)
+        # Clone needs no worktree: the clicked directory is the clone target
+        # (section 5.1); it may or may not be a git repository yet.
+        needs_worktree=0
+        ;;
+    about|commit|log|sync|switch|merge|rebase|revert|cleanup|resolve|tag|stash|rename|ignore|export|settings)
         ;;
     *)
         printf 'tortoisegit-menu.sh: unknown command: %s\n' "$command_name" >&2
@@ -109,26 +126,58 @@ for path in "$@"; do
         warn "skipping missing path: $path"
         continue
     fi
-    if [ ! -d "$path" ]; then
-        path=$(dirname -- "$path")
+    if [ -d "$path" ]; then
+        dir=$path
+    else
+        dir=$(dirname -- "$path")
     fi
-    if ! worktree=$(git -C "$path" rev-parse --show-toplevel 2>/dev/null); then
-        warn "not inside a git worktree: $path"
-        continue
-    fi
-    if [ -z "$worktree" ]; then
-        warn "could not resolve worktree for: $path"
-        continue
-    fi
-    # Skip worktrees already handled (selection may contain several
-    # paths of the same worktree).
-    if printf '%s\n' "$seen" | grep -qxF -- "$worktree"; then
-        continue
-    fi
-    seen="$seen
+
+    if [ "$needs_worktree" -eq 1 ]; then
+        if ! worktree=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null); then
+            warn "not inside a git worktree: $path"
+            continue
+        fi
+        if [ -z "$worktree" ]; then
+            warn "could not resolve worktree for: $path"
+            continue
+        fi
+        # Skip worktrees already handled (selection may contain several
+        # paths of the same worktree).
+        if printf '%s\n' "$seen" | grep -qxF -- "$worktree"; then
+            continue
+        fi
+        seen="$seen
 $worktree"
-    "$APP_BINARY" --command "$command_name" --path "$worktree" \
-        >/dev/null 2>&1 &
+        target=$worktree
+    else
+        target=$dir
+    fi
+
+    # Prefill flags (section 5.1): rename/ignore act on a selected file.
+    prefill_flag=''
+    prefill_value=''
+    if [ "$command_name" = rename ] || [ "$command_name" = ignore ]; then
+        if [ -f "$path" ]; then
+            case "$path" in
+                "$target"/*)
+                    if [ "$command_name" = rename ]; then
+                        prefill_flag=--from
+                    else
+                        prefill_flag=--pattern
+                    fi
+                    prefill_value=${path#"$target"/}
+                    ;;
+            esac
+        fi
+    fi
+
+    if [ -n "$prefill_flag" ]; then
+        "$APP_BINARY" --command "$command_name" --path "$target" \
+            "$prefill_flag" "$prefill_value" >/dev/null 2>&1 &
+    else
+        "$APP_BINARY" --command "$command_name" --path "$target" \
+            >/dev/null 2>&1 &
+    fi
     launched=$((launched + 1))
 done
 

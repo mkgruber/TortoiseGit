@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <title>TortoiseGit: repository root marker</title>
+  <circle cx="24" cy="24" r="21" fill="#5e5c64"/>
+  <path d="M18 24c0-3.5 13-3.5 13 0" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+  <path d="M18 18v12" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="18" cy="14" r="4" fill="#ffffff"/>
+  <circle cx="18" cy="34" r="4" fill="#ffffff"/>
+  <circle cx="31" cy="24" r="4" fill="#ffffff"/>
+</svg>

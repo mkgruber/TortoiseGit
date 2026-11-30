@@ -1,7 +1,9 @@
 #!/bin/sh
-# uninstall.sh -- removes the TortoiseGit Phase 1 Linux shell integration
+# uninstall.sh -- removes the TortoiseGit Linux shell integration
 # installed by install.sh (user mode by default; pass --system to remove the
 # system-wide installation, and --prefix DIR if a custom prefix was used).
+# Removes the extension, servicemenus, desktop entry, app icon, the tgit-*
+# overlay emblem icons and the launcher helper.
 #
 # Idempotent: removing files that are not there is not an error.
 #
@@ -63,6 +65,13 @@ kio/servicemenus/org.tortoisegit.servicemenu.desktop
 dolphin/servicemenus/org.tortoisegit.servicemenu.desktop
 applications/tortoisegit.desktop
 icons/hicolor/256x256/apps/tortoisegit.png
+icons/hicolor/scalable/emblems/tgit-normal.svg
+icons/hicolor/scalable/emblems/tgit-modified.svg
+icons/hicolor/scalable/emblems/tgit-added.svg
+icons/hicolor/scalable/emblems/tgit-deleted.svg
+icons/hicolor/scalable/emblems/tgit-conflicted.svg
+icons/hicolor/scalable/emblems/tgit-untracked.svg
+icons/hicolor/scalable/emblems/tgit-repo-root.svg
 '
 
 printf 'Removing TortoiseGit shell integration (%s mode)\n' "$mode"
@@ -88,9 +97,20 @@ for dir in \
     dolphin/servicemenus \
     icons/hicolor/256x256/apps \
     icons/hicolor/256x256 \
+    icons/hicolor/scalable/emblems \
+    icons/hicolor/scalable \
     icons/hicolor; do
     rmdir "$DATA_DIR/$dir" 2>/dev/null || :
 done
+
+# Best-effort icon cache refresh; failures are not fatal.
+if [ -d "$DATA_DIR/icons/hicolor" ]; then
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -q -f -t "$DATA_DIR/icons/hicolor" || :
+    elif command -v update-icon-caches >/dev/null 2>&1; then
+        update-icon-caches "$DATA_DIR/icons/hicolor" || :
+    fi
+fi
 
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$DATA_DIR/applications" || :
