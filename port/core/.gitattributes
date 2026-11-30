@@ -1,0 +1,8 @@
+# Line endings for the port/core component: shell scripts must stay LF
+# (they run inside WSL/Docker/CI Linux environments, see TESTENV.md §2.2).
+*.sh text eol=lf
+*.cpp text
+*.hpp text
+*.txt text
+*.md text
+CMakeLists.txt text

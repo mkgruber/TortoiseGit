@@ -1,0 +1,33 @@
+# TortoiseGit cross-platform port — Docker build environment for port/core
+#
+# Debian 13 (trixie) with the toolchain of TESTENV.md §2: gcc/clang,
+# CMake, Ninja, libgit2, Catch2 and the git CLI. Used by CI (job "docker"
+# of .github/workflows/port-core.yml) and for reproducible local builds:
+#
+#   docker build -t tgitcore-build -f port/docker/Dockerfile.build port/docker
+#   docker run --rm -v "$(pwd):/src:ro" tgitcore-build bash /src/port/docker/build-and-test.sh
+#
+# Keep it small: one layer, no recommends.
+
+FROM debian:13
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        clang \
+        cmake \
+        ninja-build \
+        pkg-config \
+        libgit2-dev \
+        catch2 \
+        git \
+        ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+
+CMD ["/bin/bash"]

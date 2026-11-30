@@ -1,0 +1,80 @@
+# TortoiseGit cross-platform port — CI for the core library (Agent 1)
+# See PORTING.md §7-8 and TESTENV.md §3 for the shared conventions.
+
+name: port-core
+
+on:
+  pull_request:
+    paths:
+      - "port/core/**"
+      - "port/docker/**"
+      - ".github/workflows/port-core.yml"
+  push:
+    branches:
+      - "port/**"
+    paths:
+      - "port/core/**"
+      - "port/docker/**"
+      - ".github/workflows/port-core.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.compiler }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang cmake ninja-build pkg-config libgit2-dev catch2 git
+
+      - name: Configure
+        run: |
+          cmake -S port/core -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=${{ matrix.compiler == 'gcc' && 'g++' || 'clang++' }} \
+            -DTGITCORE_BUILD_TESTS=ON \
+            -DTGITCORE_BUILD_CLI=ON
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Upload build/test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: port-core-logs-${{ matrix.compiler }}
+          path: |
+            build/CMakeCache.txt
+            build/Testing/
+          if-no-files-found: warn
+
+  docker:
+    name: docker image build & test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the build environment image
+        run: docker build -t tgitcore-build -f port/docker/Dockerfile.build port/docker
+
+      - name: Build and test port/core inside the container
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src:ro" \
+            -e TGITCORE_SOURCE_DIR=/src/port/core \
+            tgitcore-build bash /src/port/docker/build-and-test.sh
