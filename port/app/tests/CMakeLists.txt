@@ -18,8 +18,11 @@ endfunction()
 tgit_add_test(tst_cli)
 tgit_add_test(tst_gitservice)
 tgit_add_test(tst_models)
+tgit_add_test(tst_graphmodel)
+tgit_add_test(tst_launcher)
 tgit_add_test(tst_dialogs)
 tgit_add_test(tst_dialogs2)
+tgit_add_test(tst_dialogs3)
 
 # Smoke test: runs the real tortoisegit binary as a child process.
 add_executable(tst_smoke tst_smoke.cpp)

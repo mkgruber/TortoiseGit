@@ -20,6 +20,7 @@
 #include "dialogs/RenameDialog.h"
 #include "dialogs/ResolveDialog.h"
 #include "dialogs/RevertDialog.h"
+#include "dialogs/RevisionGraphDialog.h"
 #include "dialogs/SettingsDialog.h"
 #include "dialogs/StashManagerDialog.h"
 #include "dialogs/SwitchDialog.h"
@@ -68,8 +69,8 @@ int main(int argc, char **argv)
 
     // Headless mode: no widgets at all (ROADMAP-PHASE2.md section 5.1).
     // 'about' prints the version; the phase-1 dialog commands keep their
-    // phase-1 semantics (exit 2 inside a work tree); the phase-2 commands
-    // have no headless variant and fail with exit 1.
+    // phase-1 semantics (exit 2 inside a work tree); the phase-2/v2.1
+    // commands have no headless variant and fail with exit 1.
     if (parsed.headless) {
         if (command == QLatin1String("about")) {
             out << Cli::versionText() << Qt::endl;
@@ -91,7 +92,7 @@ int main(int argc, char **argv)
             return 2;
         }
         printError(QStringLiteral("command '%1' needs a display; no --headless variant is "
-                                  "implemented for the phase-2 commands.").arg(command));
+                                  "implemented for it.").arg(command));
         return 1;
     }
 
@@ -172,6 +173,10 @@ int main(int argc, char **argv)
         dialog.exec();
     } else if (command == QLatin1String("export")) {
         ExportDialog dialog(&git);
+        dialog.exec();
+    } else if (command == QLatin1String("revisiongraph")) {
+        // v2.1 addition: the revision graph window over all refs.
+        RevisionGraphDialog dialog(&git);
         dialog.exec();
     }
     return 0;

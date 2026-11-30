@@ -4,8 +4,11 @@ set(TGITAPP_SOURCES
     cli.cpp
     commithistory.cpp
     gitservice.cpp
+    toollauncher.cpp
+    GraphDelegate.cpp
     models/StatusModel.cpp
     models/LogModel.cpp
+    models/GraphModel.cpp
     dialogs/AboutDialog.cpp
     dialogs/CleanupDialog.cpp
     dialogs/CloneDialog.cpp
@@ -18,6 +21,7 @@ set(TGITAPP_SOURCES
     dialogs/RebaseDialog.cpp
     dialogs/RenameDialog.cpp
     dialogs/ResolveDialog.cpp
+    dialogs/RevisionGraphDialog.cpp
     dialogs/RevertDialog.cpp
     dialogs/SettingsDialog.cpp
     dialogs/StashManagerDialog.cpp
@@ -30,8 +34,11 @@ set(TGITAPP_HEADERS
     cli.h
     commithistory.h
     gitservice.h
+    toollauncher.h
+    GraphDelegate.h
     models/StatusModel.h
     models/LogModel.h
+    models/GraphModel.h
     dialogs/AboutDialog.h
     dialogs/CleanupDialog.h
     dialogs/CloneDialog.h
@@ -44,6 +51,7 @@ set(TGITAPP_HEADERS
     dialogs/RebaseDialog.h
     dialogs/RenameDialog.h
     dialogs/ResolveDialog.h
+    dialogs/RevisionGraphDialog.h
     dialogs/RevertDialog.h
     dialogs/SettingsDialog.h
     dialogs/StashManagerDialog.h

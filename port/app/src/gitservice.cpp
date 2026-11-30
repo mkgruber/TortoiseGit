@@ -1,7 +1,9 @@
 #include "gitservice.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QProcessEnvironment>
 #include <QRegularExpression>
 
 namespace
@@ -274,6 +276,149 @@ QList<GitService::LogEntry> GitService::log(int maxCount, int skip, bool *okOut,
     }
     report(okOut, errorOut, true, QString());
     return entries;
+}
+
+QList<GitService::GraphCommit> GitService::graphCommits(int maxCount, bool *okOut, QString *errorOut) const
+{
+    QList<GraphCommit> commits;
+    // --topo-order guarantees children before parents (the plain log order is
+    // only date-sorted, which the lane layout cannot handle), --all shows the
+    // whole repository like the upstream revision graph.
+    QStringList args{QStringLiteral("log"), QStringLiteral("--all"), QStringLiteral("-z"),
+                     QStringLiteral("--topo-order"), QStringLiteral("--decorate=short"),
+                     QStringLiteral("--date=iso"),
+                     QStringLiteral("--pretty=format:%H%x1f%P%x1f%an%x1f%ad%x1f%d%x1f%s%x1f%b")};
+    if (maxCount > 0)
+        args << QStringLiteral("-n%1").arg(maxCount);
+    const Result r = run(args);
+    if (!r.ok()) {
+        // A repository without any commits is not an error for the graph.
+        if (r.exitCode == 128 && r.stdErr.contains(QStringLiteral("any commits"))) {
+            report(okOut, errorOut, true, QString());
+            return commits;
+        }
+        report(okOut, errorOut, false, r.combinedError());
+        return commits;
+    }
+
+    const QStringList records = r.stdOut.split(QChar(u'\0'), Qt::SkipEmptyParts);
+    for (const QString &record : records) {
+        const QStringList fields = record.split(QChar(u'\x1f'));
+        if (fields.size() < 6)
+            continue;
+        GraphCommit commit;
+        commit.sha = fields.at(0);
+        commit.parents = fields.at(1).split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        commit.author = fields.at(2);
+        commit.date = fields.at(3);
+        QString refs = fields.at(4).trimmed();
+        if (refs.startsWith(QLatin1Char('(')) && refs.endsWith(QLatin1Char(')')))
+            refs = refs.mid(1, refs.size() - 2);
+        commit.refs = refs;
+        commit.subject = fields.at(5);
+        commit.body = QStringList(fields.mid(6)).join(QChar(u'\x1f')).trimmed();
+        commits.append(commit);
+    }
+    report(okOut, errorOut, true, QString());
+    return commits;
+}
+
+QString GitService::revisionDiff(const QString &sha, const QString &path, bool *okOut, QString *errorOut) const
+{
+    QStringList args;
+    if (run({QStringLiteral("rev-parse"), QStringLiteral("--verify"),
+             QStringLiteral("%1^").arg(sha)}).ok()) {
+        args = {QStringLiteral("diff"), QStringLiteral("--no-color"),
+                QStringLiteral("%1^").arg(sha), sha};
+    } else {
+        // Root commit: no parent; diff against the empty tree.
+        args = {QStringLiteral("diff-tree"), QStringLiteral("-p"), QStringLiteral("--root"),
+                QStringLiteral("--no-commit-id"), QStringLiteral("--no-color"), sha};
+    }
+    if (!path.isEmpty())
+        args << QStringLiteral("--") << path;
+    const Result r = run(args);
+    if (!r.ok()) {
+        report(okOut, errorOut, false, r.combinedError());
+        return QString();
+    }
+    report(okOut, errorOut, true, QString());
+    return r.stdOut;
+}
+
+QString GitService::pathDiff(const QString &path, bool staged, bool *okOut, QString *errorOut) const
+{
+    // Untracked files are not in the index; diff against the empty side so
+    // the diff shows the content that would be added (exit code 1 == differs).
+    QStringList args{QStringLiteral("diff"), QStringLiteral("--no-color")};
+    if (staged) {
+        args << QStringLiteral("--cached");
+    } else if (!fileExistsInRevision(QStringLiteral("HEAD"), path)) {
+        args = {QStringLiteral("diff"), QStringLiteral("--no-color"), QStringLiteral("--no-index"),
+                QStringLiteral("--"), QStringLiteral("/dev/null"), path};
+        const Result untracked = run(args);
+        if (untracked.ok() || untracked.exitCode == 1) {
+            report(okOut, errorOut, true, QString());
+            return untracked.stdOut;
+        }
+        report(okOut, errorOut, false, untracked.combinedError());
+        return QString();
+    }
+    args << QStringLiteral("--") << path;
+    const Result r = run(args);
+    if (!r.ok()) {
+        report(okOut, errorOut, false, r.combinedError());
+        return QString();
+    }
+    report(okOut, errorOut, true, QString());
+    return r.stdOut;
+}
+
+bool GitService::fileExistsInRevision(const QString &rev, const QString &path) const
+{
+    // cat-file -e prints nothing and exits 0 when the object exists.
+    const Result r = run({QStringLiteral("cat-file"), QStringLiteral("-e"),
+                          QStringLiteral("%1:%2").arg(rev, path)});
+    return r.ok();
+}
+
+bool GitService::extractRevisionFile(const QString &rev, const QString &path, const QString &targetPath,
+                                    QString *errorOut) const
+{
+    // `git show <rev>:<path>` writes the raw bytes; Result::stdOut is a
+    // QString (UTF-8 lossy), so the process is run with byte output here.
+    QProcess process;
+    if (!m_workDir.isEmpty())
+        process.setWorkingDirectory(m_workDir);
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+    env.insert(QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0"));
+    process.setProcessEnvironment(env);
+    process.start(QStringLiteral("git"), {QStringLiteral("show"),
+                                         QStringLiteral("%1:%2").arg(rev, path)});
+    if (!process.waitForStarted(5000) || !process.waitForFinished(DefaultTimeoutMs)) {
+        if (errorOut)
+            *errorOut = QStringLiteral("failed to run git show %1:%2").arg(rev, path);
+        return false;
+    }
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        if (errorOut)
+            *errorOut = QString::fromUtf8(process.readAllStandardError()).trimmed();
+        return false;
+    }
+    QFile target(targetPath);
+    if (!target.open(QIODevice::WriteOnly)) {
+        if (errorOut)
+            *errorOut = QStringLiteral("cannot write '%1'").arg(targetPath);
+        return false;
+    }
+    const QByteArray content = process.readAllStandardOutput();
+    if (target.write(content) != content.size()) {
+        if (errorOut)
+            *errorOut = QStringLiteral("short write to '%1'").arg(targetPath);
+        return false;
+    }
+    return true;
 }
 
 QString GitService::FileChange::statusText() const

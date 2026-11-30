@@ -4,7 +4,8 @@
 namespace
 {
 
-// Phase 1 (PORTING.md section 5) + phase 2 commands (ROADMAP-PHASE2.md 5.1).
+// Phase 1 (PORTING.md section 5) + phase 2 commands (ROADMAP-PHASE2.md 5.1)
+// + the v2.1 addition (revisiongraph).
 const QStringList kCommands = {
     QStringLiteral("about"), QStringLiteral("commit"), QStringLiteral("log"),
     QStringLiteral("sync"), QStringLiteral("settings"),
@@ -12,6 +13,7 @@ const QStringList kCommands = {
     QStringLiteral("rebase"), QStringLiteral("revert"), QStringLiteral("cleanup"),
     QStringLiteral("resolve"), QStringLiteral("tag"), QStringLiteral("stash"),
     QStringLiteral("rename"), QStringLiteral("ignore"), QStringLiteral("export"),
+    QStringLiteral("revisiongraph"),
 };
 
 // Every command except about (no repository needed) and clone (the path is
@@ -21,7 +23,7 @@ const QStringList kPathCommands = {
     QStringLiteral("switch"), QStringLiteral("merge"), QStringLiteral("rebase"),
     QStringLiteral("revert"), QStringLiteral("cleanup"), QStringLiteral("resolve"),
     QStringLiteral("tag"), QStringLiteral("stash"), QStringLiteral("rename"),
-    QStringLiteral("ignore"), QStringLiteral("export"),
+    QStringLiteral("ignore"), QStringLiteral("export"), QStringLiteral("revisiongraph"),
 };
 
 QString unquote(const QString &value)
@@ -188,6 +190,8 @@ QString usageText()
         "  rename      show the Rename dialog (--from / --to prefill)\n"
         "  ignore      show the Ignore dialog (--pattern prefill)\n"
         "  export      show the Export dialog (tar / zip / directory)\n"
+        "Commands (v2.1):\n"
+        "  revisiongraph  show the Revision Graph window (lane graph of all refs)\n"
         "\n"
         "Options:\n"
         "  /command:<cmd> | --command <cmd> | --command=<cmd>\n"
@@ -197,8 +201,8 @@ QString usageText()
         "  /to:<path>     | --to <path>     | --to=<path>      (rename prefill)\n"
         "  /pattern:<pat> | --pattern <pat> | --pattern=<pat>  (ignore prefill)\n"
         "  --headless   run without GUI: 'about' prints the version; phase-1\n"
-        "               dialog commands exit 2, phase-2 dialog commands exit 1\n"
-        "               (no headless variant is implemented for them yet)\n"
+        "               dialog commands exit 2, phase-2 and v2.1 dialog commands\n"
+        "               exit 1 (no headless variant is implemented for them yet)\n"
         "  --help, -h   print this help text and exit\n"
         "  --version    print the version and exit\n"
         "\n"

@@ -58,6 +58,19 @@ public:
         QString body;
     };
 
+    // One entry of the revision graph: the log data plus the parent list
+    // (first parent first) the lane layout is computed from.
+    struct GraphCommit
+    {
+        QString sha;
+        QStringList parents;
+        QString author;
+        QString date;       // git --date=iso
+        QString refs;       // decorations, e.g. "HEAD -> main, tag: v1.0"
+        QString subject;
+        QString body;
+    };
+
     struct FileChange
     {
         QString status;    // name-status letter, e.g. "A", "M", "R100"
@@ -130,6 +143,22 @@ public:
     // ---- status / log
     QList<StatusEntry> status(bool *ok = nullptr, QString *error = nullptr) const;
     QList<LogEntry> log(int maxCount, int skip = 0, bool *ok = nullptr, QString *error = nullptr) const;
+    QList<GraphCommit> graphCommits(int maxCount, bool *ok = nullptr, QString *error = nullptr) const;
+
+    // ---- diffs for the tool launchers (Log/Commit context menus)
+    // Unified diff of a whole revision (or one path inside it). A root
+    // commit is diffed against the empty tree (git diff-tree --root).
+    QString revisionDiff(const QString &sha, const QString &path = QString(),
+                          bool *ok = nullptr, QString *error = nullptr) const;
+    // Unified diff of a working-tree path: staged (--cached) or unstaged;
+    // untracked files are diffed against /dev/null (exit code 1 == differs).
+    QString pathDiff(const QString &path, bool staged, bool *ok = nullptr, QString *error = nullptr) const;
+    // True when the path exists in the given revision (git cat-file -e).
+    bool fileExistsInRevision(const QString &rev, const QString &path) const;
+    // Writes the file as of <rev> (binary-safe) to targetPath; for the
+    // image comparison (tortoiseidiff <head> <worktree>).
+    bool extractRevisionFile(const QString &rev, const QString &path, const QString &targetPath,
+                             QString *error = nullptr) const;
     QList<FileChange> changedFiles(const QString &sha, bool *ok = nullptr, QString *error = nullptr) const;
 
     // ---- index and commits
