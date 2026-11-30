@@ -311,6 +311,51 @@ This cannot be undone.</source>
         <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>View diff in TortoiseUDiff</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare images</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>TortoiseUDiff</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened %1 in TortoiseUDiff.</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>View diff</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>staged</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>unstaged</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Comparing %1 (HEAD vs working tree) in TortoiseIDiff.</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CompareView</name>
@@ -443,6 +488,35 @@ This cannot be undone.</source>
         <source>Exported &apos;%1&apos; to &apos;%2&apos;.</source>
         <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>GraphModel</name>
+    <message>
+        <source>Graph</source>
+        <translation>Граф</translation>
+    </message>
+    <message>
+        <source>SHA</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refs</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Author</source>
+        <translation>Автор</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Дата</translation>
+    </message>
+    <message>
+        <source>Message</source>
+        <translation>Сообщение</translation>
     </message>
 </context>
 <context>
@@ -647,6 +721,49 @@ This cannot be undone.</source>
     </message>
     <message>
         <source>Copied %1 to the clipboard.</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show changes (unified diff)</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Revision graph</source>
+        <translation>Граф ревизий</translation>
+    </message>
+    <message>
+        <source>Blame</source>
+        <translation>Авторство</translation>
+    </message>
+    <message>
+        <source>TortoiseUDiff</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened %1 in TortoiseUDiff.</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show changes</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>revision %1</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blaming %1 (revision %2).</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened the revision graph at %1.</source>
         <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
@@ -1476,6 +1593,37 @@ This cannot be undone.</source>
     </message>
     <message>
         <source>Reverted %1 path(s).</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RevisionGraphDialog</name>
+    <message>
+        <source>TortoiseGit - Revision graph (%1)</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Action</source>
+        <translation>Действие</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Путь</translation>
+    </message>
+    <message>
+        <source>git log failed: %1</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 revision(s), %2 lane(s).</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>git diff-tree failed: %1</source>
         <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
