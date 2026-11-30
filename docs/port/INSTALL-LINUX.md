@@ -22,7 +22,7 @@ lean and honest about what it does:
 | Requirement | Details |
 |---|---|
 | git | any reasonably recent version (`git rev-parse --show-toplevel` is used for worktree detection) |
-| The `tortoisegit` app | built from `port/app` (a separate component of the port). Without it the menus appear but cannot run anything. Follow the build instructions in `port/app`; the binary must end up on your `PATH` (e.g. `/usr/local/bin`). |
+| The `tortoisegit` app | shipped by the release packages (section 2.0, recommended) or built from `port/app` (a separate component of the port). Without it the menus appear but cannot run anything. When building yourself, follow the build instructions in `port/app`; the binary must end up on your `PATH` (e.g. `/usr/local/bin`). |
 | GNOME Files (Nautilus) 43+ | package `python3-nautilus` (Debian/Ubuntu) or the equivalent; provides the Nautilus 4.0 Python bindings |
 | Nemo (optional) | package `python3-nemo` (Cinnamon) |
 | KDE Dolphin (optional) | any recent Dolphin; servicemenus work on both Plasma 5 (Dolphin >= 20.04) and Plasma 6 |
@@ -35,9 +35,79 @@ Check the Nautilus bindings (Debian/Ubuntu example):
 
 ## 2. Install
 
-All commands are run from the repository root (the clone of this fork).
+### 2.0 Install from release packages (recommended)
 
-### 2.1 User-level install (recommended)
+The easiest path: download the package built for your distribution from
+the GitHub **Releases** page of the port and install it with your
+package manager.  Each package installs the **whole product** in one go —
+the `tortoisegit` Qt app, the `tgit` CLI, `libtgitcore`, and the complete
+shell integration (Nautilus/Nemo extension, Dolphin servicemenu, menu
+helper, application entry, icon) — with all dependencies resolved
+automatically; nothing else to build or copy.
+
+| Distribution | Release asset | Install |
+|---|---|---|
+| Debian 12 (bookworm) | `tortoisegit-0.1.0-debian12_amd64.deb` | `sudo apt install ./tortoisegit-0.1.0-debian12_amd64.deb` |
+| Debian 13 (trixie) | `tortoisegit-0.1.0-debian13_amd64.deb` | `sudo apt install ./tortoisegit-0.1.0-debian13_amd64.deb` |
+| Ubuntu 22.04 LTS | `tortoisegit-0.1.0-ubuntu22.04_amd64.deb` | `sudo apt install ./tortoisegit-0.1.0-ubuntu22.04_amd64.deb` |
+| Ubuntu 24.04 LTS | `tortoisegit-0.1.0-ubuntu24.04_amd64.deb` | `sudo apt install ./tortoisegit-0.1.0-ubuntu24.04_amd64.deb` |
+| Fedora 43 | `tortoisegit-0.1.0-fedora43.x86_64.rpm` | `sudo dnf install tortoisegit-0.1.0-fedora43.x86_64.rpm` |
+| Other / from source | `tortoisegit-0.1.0.tar.gz` | source pack of `port/` + docs; build as in section 2.1 and the `port/` component READMEs |
+
+(Replace `0.1.0` with the version of the release you are installing.)
+
+Notes:
+
+* The packages are built **per distribution** — always install the asset
+  matching your distro; the dependency set of each package is computed
+  on and for exactly that distribution.
+* On Debian/Ubuntu, `apt` also installs the *Recommends*
+  `python3-nautilus` (GNOME Files integration) and `libnotify-bin`
+  (notification popups).  With `--no-install-recommends` the Nautilus
+  menu will not appear until you install `python3-nautilus` yourself.
+* On Fedora, `dnf` installs the weak dependency `python3-nautilus`
+  automatically as well.
+* `git` is a hard dependency and installed automatically.
+* After installing, restart your file manager (`nautilus -q`, `nemo -q`,
+  restart Dolphin, or log out/in) and see section 3 to verify.
+* Removal: `sudo apt remove tortoisegit` / `sudo dnf remove tortoisegit`
+  (config files with `apt purge tortoisegit`).
+
+**What the package installs** (the system-wide layout, identical to an
+`install.sh --system --prefix /usr` install plus the built binaries):
+
+```
+/usr/bin/tortoisegit
+/usr/bin/tgit
+/usr/bin/tortoisegit-menu.sh
+/usr/lib/<triplet-or-lib64>/libtgitcore.so.0[.1.0]
+/usr/share/nautilus-python/extensions/tortoisegit_nautilus.py
+/usr/share/nemo-python/extensions/tortoisegit_nautilus.py
+/usr/share/kio/servicemenus/org.tortoisegit.servicemenu.desktop      (KDE Plasma 6)
+/usr/share/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop   (Dolphin >= 20.04)
+/usr/share/applications/tortoisegit.desktop
+/usr/share/icons/hicolor/256x256/apps/tortoisegit.png
+```
+
+**Troubleshooting package installs:**
+
+* `apt` complains about unresolved dependencies: make sure you used
+  `apt install ./<file>.deb` (with a path — `./` — in front) and not
+  plain `dpkg -i`; `apt` resolves the dependency set of the package,
+  `dpkg -i` alone does not.
+* `dnf` refuses the rpm with architecture or version errors: you
+  downloaded the asset for a different distribution — pick the Fedora
+  asset for the Fedora release you run.
+* The TortoiseGit submenu does not appear in Nautilus after installing
+  the package: install/check `python3-nautilus` (see above) and restart
+  Files; continue with section 4.
+* openSUSE: see the "Distro matrix" section of `port/packaging/README.md`
+  for why there is no Leap 15 package for this release.
+
+All commands in the sections below are run from the repository root
+(the clone of this fork).
+
+### 2.1 User-level install from a source tree
 
     sh port/packaging/install.sh
 
@@ -185,4 +255,6 @@ same directories are untouched.
 Phase 2 of the port adds: the status cache daemon (inotify + libgit2),
 overlay/status icons (Nautilus emblem API), the satellite tools
 (TortoiseMerge/Blame/UDiff as Qt apps), DBus IPC between shell and app,
-i18n reusing `Languages/*.po`, distro packages and AppImage/Flatpak bundles.
+i18n reusing `Languages/*.po`, packaging for further distributions
+(e.g. openSUSE once Qt6 development files are available there — see
+`port/packaging/README.md`), and AppImage/Flatpak bundles.
