@@ -2,16 +2,16 @@
 # Build and test port/app in the WSL Debian 13 environment (TESTENV.md section 2).
 #
 # Usage (from Windows, Git Bash):
-#   MSYS_NO_PATHCONV=1 wsl -d Debian -- bash /mnt/d/Repos/tortoise_git/TortoiseGit_Agent2/port/app/scripts/wsl-build-and-test.sh
+#   MSYS_NO_PATHCONV=1 wsl -d Debian -- bash /mnt/d/Repos/tortoise_git/TortoiseGit_Agent9/port/app/scripts/wsl-build-and-test.sh
 #
-# The build directory stays on the Linux filesystem (~/build/app) for speed;
+# The build directory stays on the Linux filesystem (~/build/app2) for speed;
 # the sources are read from /mnt/d. The WSL VM is shared, so parallelism is
 # capped at 6 jobs. Tests run headless with the offscreen platform plugin.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-BUILD_DIR="${TORTOISEGIT_BUILD_DIR:-$HOME/build/app}"
+BUILD_DIR="${TORTOISEGIT_BUILD_DIR:-$HOME/build/app2}"
 JOBS="${TORTOISEGIT_BUILD_JOBS:-6}"
 
 echo "== Configuring ${SRC_DIR} into ${BUILD_DIR}"
