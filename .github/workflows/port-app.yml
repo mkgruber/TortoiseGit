@@ -1,0 +1,46 @@
+name: port-app
+
+on:
+  pull_request:
+  push:
+    branches: ['port/**']
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and test (Qt6, offscreen)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build qt6-base-dev qt6-base-dev-tools \
+            libgl1-mesa-dev libxkbcommon-dev git
+
+      - name: Configure
+        run: cmake -S port/app -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel 4
+
+      - name: Test
+        run: QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: port-app-logs
+          path: |
+            build/Testing/Temporary/LastTest.log
+            build/CMakeCache.txt
+          if-no-files-found: ignore

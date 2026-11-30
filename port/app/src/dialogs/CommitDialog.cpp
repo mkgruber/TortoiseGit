@@ -1,0 +1,235 @@
+#include "dialogs/CommitDialog.h"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QItemSelectionModel>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QSettings>
+#include <QSplitter>
+#include <QTableView>
+#include <QVBoxLayout>
+
+#include "gitservice.h"
+#include "models/StatusModel.h"
+
+namespace
+{
+constexpr int RecentMessageCount = 15;
+}
+
+CommitDialog::CommitDialog(GitService *git, QWidget *parent)
+    : QDialog(parent), m_git(git)
+{
+    setObjectName(QStringLiteral("commitDialog"));
+    setWindowTitle(tr("TortoiseGit - Commit (%1)").arg(git->workDir()));
+    resize(1000, 600);
+
+    m_model = new StatusModel(git, this);
+
+    m_fileTable = new QTableView(this);
+    m_fileTable->setObjectName(QStringLiteral("fileTable"));
+    m_fileTable->setModel(m_model);
+    m_fileTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_fileTable->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_fileTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_fileTable->horizontalHeader()->setStretchLastSection(true);
+    m_fileTable->verticalHeader()->hide();
+
+    m_diffView = new QPlainTextEdit(this);
+    m_diffView->setObjectName(QStringLiteral("diffView"));
+    m_diffView->setReadOnly(true);
+    m_diffView->setFont(QFont(QStringLiteral("monospace")));
+    m_diffView->setPlaceholderText(tr("Select a file to see its diff"));
+
+    auto *splitter = new QSplitter(Qt::Horizontal, this);
+    splitter->addWidget(m_fileTable);
+    splitter->addWidget(m_diffView);
+    splitter->setStretchFactor(0, 4);
+    splitter->setStretchFactor(1, 6);
+
+    m_recentCombo = new QComboBox(this);
+    m_recentCombo->setObjectName(QStringLiteral("recentCombo"));
+
+    m_messageEdit = new QPlainTextEdit(this);
+    m_messageEdit->setObjectName(QStringLiteral("messageEdit"));
+    m_messageEdit->setPlaceholderText(tr("Commit message"));
+    m_messageEdit->setTabChangesFocus(true);
+
+    m_amendCheck = new QCheckBox(tr("Amend last commit"), this);
+    m_amendCheck->setObjectName(QStringLiteral("amendCheck"));
+    m_amendCheck->setEnabled(!git->headSha().isEmpty());
+
+    m_commitButton = new QPushButton(tr("Commit"), this);
+    m_commitButton->setObjectName(QStringLiteral("commitButton"));
+    m_commitButton->setEnabled(false);
+
+    m_refreshButton = new QPushButton(tr("Refresh"), this);
+    m_refreshButton->setObjectName(QStringLiteral("refreshButton"));
+
+    auto *closeButton = new QPushButton(tr("Close"), this);
+
+    m_statusLabel = new QLabel(this);
+    m_statusLabel->setObjectName(QStringLiteral("statusLabel"));
+
+    auto *root = new QVBoxLayout(this);
+    root->addWidget(m_statusLabel);
+    root->addWidget(splitter, 1);
+
+    auto *recentRow = new QHBoxLayout();
+    recentRow->addWidget(new QLabel(tr("Recent messages:"), this));
+    recentRow->addWidget(m_recentCombo, 1);
+    root->addLayout(recentRow);
+
+    root->addWidget(m_messageEdit);
+
+    auto *buttonRow = new QHBoxLayout();
+    buttonRow->addWidget(m_amendCheck);
+    buttonRow->addStretch(1);
+    buttonRow->addWidget(m_refreshButton);
+    buttonRow->addWidget(m_commitButton);
+    buttonRow->addWidget(closeButton);
+    root->addLayout(buttonRow);
+
+    connect(m_refreshButton, &QPushButton::clicked, this, &CommitDialog::refreshStatus);
+    connect(m_commitButton, &QPushButton::clicked, this, &CommitDialog::onCommitClicked);
+    connect(m_amendCheck, &QCheckBox::toggled, this, &CommitDialog::onAmendToggled);
+    connect(m_recentCombo, QOverload<int>::of(&QComboBox::activated), this, &CommitDialog::onRecentMessageChosen);
+    connect(m_messageEdit, &QPlainTextEdit::textChanged, this, [this]() {
+        m_commitButton->setEnabled(!m_messageEdit->toPlainText().trimmed().isEmpty());
+    });
+    connect(m_fileTable->selectionModel(), &QItemSelectionModel::selectionChanged, this, &CommitDialog::updateDiff);
+    connect(closeButton, &QPushButton::clicked, this, &QDialog::reject);
+
+    loadRecentMessages();
+
+    // Restore the last commit message like the upstream CommitDlg (which
+    // pre-fills from .git/COMMIT_EDITMSG so an aborted message survives).
+    const QString last = m_git->lastCommitMessage().trimmed();
+    if (!last.isEmpty())
+        m_messageEdit->setPlainText(last);
+
+    refreshStatus();
+    updateDiff();
+}
+
+void CommitDialog::refreshStatus()
+{
+    if (!m_model->refresh()) {
+        m_statusLabel->setText(tr("git status failed: %1").arg(m_model->errorString()));
+        return;
+    }
+    const int rows = m_model->rowCount();
+    if (rows == 0)
+        m_statusLabel->setText(tr("No changes - working tree clean"));
+    else
+        m_statusLabel->setText(tr("%1 change(s), %2 staged").arg(rows).arg(m_model->stagedCount()));
+    m_amendCheck->setEnabled(!m_git->headSha().isEmpty());
+    // Keep a selection so the diff pane shows something (mirrors the upstream
+    // CommitDlg which selects the first entry after a refresh).
+    if (m_model->rowCount() > 0 && !m_fileTable->currentIndex().isValid())
+        m_fileTable->selectRow(0);
+    updateDiff();
+}
+
+void CommitDialog::updateDiff()
+{
+    const QModelIndex index = m_fileTable->currentIndex();
+    if (!index.isValid()) {
+        m_diffView->setPlainText(QString());
+        return;
+    }
+    const GitService::StatusEntry e = m_model->entry(index.row());
+
+    if (e.untracked()) {
+        // Untracked files are not in the index; diff against the empty file so
+        // the user sees the content that would be added (exit code 1 == differs).
+        const GitService::Result r = GitService::runIn(m_git->workDir(),
+            {QStringLiteral("diff"), QStringLiteral("--no-color"), QStringLiteral("--no-index"),
+             QStringLiteral("--"), QStringLiteral("/dev/null"), e.path});
+        if (r.ok() || r.exitCode == 1)
+            m_diffView->setPlainText(r.stdOut);
+        else
+            m_diffView->setPlainText(tr("(untracked file, no diff available)"));
+        return;
+    }
+
+    QStringList args{QStringLiteral("diff"), QStringLiteral("--no-color")};
+    // Show what is staged when the index is the only thing that changed;
+    // otherwise show the work tree changes.
+    if (e.staged() && !e.hasWorktreeChanges())
+        args << QStringLiteral("--cached");
+    args << QStringLiteral("--") << e.path;
+
+    const GitService::Result r = m_git->run(args);
+    if (r.ok())
+        m_diffView->setPlainText(r.stdOut);
+    else
+        m_diffView->setPlainText(r.combinedError());
+}
+
+void CommitDialog::onCommitClicked()
+{
+    const QString message = m_messageEdit->toPlainText().trimmed();
+    if (message.isEmpty()) {
+        QMessageBox::warning(this, tr("TortoiseGit"), tr("Please enter a commit message."));
+        return;
+    }
+
+    QString newSha;
+    const GitService::Result r = m_git->commit(message, m_amendCheck->isChecked(), &newSha);
+    if (!r.ok()) {
+        QMessageBox::critical(this, tr("Commit failed"), r.combinedError());
+        return;
+    }
+
+    appendRecentMessage(message);
+    m_messageEdit->clear();
+    m_amendCheck->setChecked(false);
+    refreshStatus();
+    m_statusLabel->setText(tr("Committed %1").arg(newSha.left(8)));
+}
+
+void CommitDialog::onAmendToggled(bool checked)
+{
+    if (checked) {
+        const QString last = m_git->lastCommitMessage();
+        if (!last.isEmpty())
+            m_messageEdit->setPlainText(last);
+    }
+}
+
+void CommitDialog::onRecentMessageChosen(int index)
+{
+    if (index < 0 || index >= m_recentCombo->count())
+        return;
+    m_messageEdit->setPlainText(m_recentCombo->itemText(index));
+}
+
+void CommitDialog::loadRecentMessages()
+{
+    QSettings settings(QStringLiteral("TortoiseGit"), QStringLiteral("tortoisegit"));
+    const QStringList history = settings.value(QStringLiteral("commit/history")).toStringList();
+    m_recentCombo->blockSignals(true);
+    m_recentCombo->clear();
+    m_recentCombo->addItems(history);
+    if (!history.isEmpty())
+        m_recentCombo->setCurrentIndex(0);
+    m_recentCombo->blockSignals(false);
+}
+
+void CommitDialog::appendRecentMessage(const QString &message)
+{
+    QSettings settings(QStringLiteral("TortoiseGit"), QStringLiteral("tortoisegit"));
+    QStringList history = settings.value(QStringLiteral("commit/history")).toStringList();
+    history.removeAll(message);
+    history.prepend(message);
+    while (history.size() > RecentMessageCount)
+        history.removeLast();
+    settings.setValue(QStringLiteral("commit/history"), history);
+    loadRecentMessages();
+}
