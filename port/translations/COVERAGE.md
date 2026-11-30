@@ -7,20 +7,20 @@ Template: lupdate over port/app/src, port/udiff/src, port/idiff/src, port/blame/
 
 | Language | Messages | Translated | Fuzzy skipped | Untranslated upstream | No upstream match | Coverage |
 |---|---|---|---|---|---|---|
-| de | 451 | 94 | 0 | 0 | 357 | 20.8% |
-| es | 451 | 94 | 0 | 0 | 357 | 20.8% |
-| fr | 451 | 94 | 0 | 0 | 357 | 20.8% |
-| ru | 451 | 94 | 0 | 0 | 357 | 20.8% |
+| de | 474 | 96 | 0 | 0 | 378 | 20.3% |
+| es | 474 | 96 | 0 | 0 | 378 | 20.3% |
+| fr | 474 | 96 | 0 | 0 | 378 | 20.3% |
+| ru | 474 | 96 | 0 | 0 | 378 | 20.3% |
 
 ## de — `Languages/Tortoise_de.po` → `ts/tortoisegit_de.ts`
 
-- port messages: 451; translated from upstream: 94 (20.8% coverage)
-- untranslated port strings: 357 (marked `unfinished` + TODO in the .ts file)
+- port messages: 474; translated from upstream: 96 (20.3% coverage)
+- untranslated port strings: 378 (marked `unfinished` + TODO in the .ts file)
   - fuzzy upstream entries skipped: 0
   - untranslated upstream entries: 0
-  - no upstream counterpart: 357
+  - no upstream counterpart: 378
 - upstream plural forms (nplurals): 2
-- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 51; not used by the port: 2595
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
 - sample of port strings without an upstream counterpart:
   - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
   - `AboutDialog`: Running on Qt %1
@@ -47,17 +47,17 @@ Template: lupdate over port/app/src, port/udiff/src, port/idiff/src, port/blame/
   - `CloneDialog`: Include submodules (recursive)
   - `CloneDialog`: Progress of git clone appears here
   - `CloneDialog`: Clone into directory
-  - … 317 more — see the TODO markers in the .ts file
+  - … 338 more — see the TODO markers in the .ts file
 
 ## es — `Languages/Tortoise_es.po` → `ts/tortoisegit_es.ts`
 
-- port messages: 451; translated from upstream: 94 (20.8% coverage)
-- untranslated port strings: 357 (marked `unfinished` + TODO in the .ts file)
+- port messages: 474; translated from upstream: 96 (20.3% coverage)
+- untranslated port strings: 378 (marked `unfinished` + TODO in the .ts file)
   - fuzzy upstream entries skipped: 0
   - untranslated upstream entries: 0
-  - no upstream counterpart: 357
+  - no upstream counterpart: 378
 - upstream plural forms (nplurals): 3
-- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 51; not used by the port: 2595
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
 - sample of port strings without an upstream counterpart:
   - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
   - `AboutDialog`: Running on Qt %1
@@ -84,17 +84,17 @@ Template: lupdate over port/app/src, port/udiff/src, port/idiff/src, port/blame/
   - `CloneDialog`: Include submodules (recursive)
   - `CloneDialog`: Progress of git clone appears here
   - `CloneDialog`: Clone into directory
-  - … 317 more — see the TODO markers in the .ts file
+  - … 338 more — see the TODO markers in the .ts file
 
 ## fr — `Languages/Tortoise_fr.po` → `ts/tortoisegit_fr.ts`
 
-- port messages: 451; translated from upstream: 94 (20.8% coverage)
-- untranslated port strings: 357 (marked `unfinished` + TODO in the .ts file)
+- port messages: 474; translated from upstream: 96 (20.3% coverage)
+- untranslated port strings: 378 (marked `unfinished` + TODO in the .ts file)
   - fuzzy upstream entries skipped: 0
   - untranslated upstream entries: 0
-  - no upstream counterpart: 357
+  - no upstream counterpart: 378
 - upstream plural forms (nplurals): 3
-- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 51; not used by the port: 2595
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
 - sample of port strings without an upstream counterpart:
   - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
   - `AboutDialog`: Running on Qt %1
@@ -121,17 +121,17 @@ Template: lupdate over port/app/src, port/udiff/src, port/idiff/src, port/blame/
   - `CloneDialog`: Include submodules (recursive)
   - `CloneDialog`: Progress of git clone appears here
   - `CloneDialog`: Clone into directory
-  - … 317 more — see the TODO markers in the .ts file
+  - … 338 more — see the TODO markers in the .ts file
 
 ## ru — `Languages/Tortoise_ru.po` → `ts/tortoisegit_ru.ts`
 
-- port messages: 451; translated from upstream: 94 (20.8% coverage)
-- untranslated port strings: 357 (marked `unfinished` + TODO in the .ts file)
+- port messages: 474; translated from upstream: 96 (20.3% coverage)
+- untranslated port strings: 378 (marked `unfinished` + TODO in the .ts file)
   - fuzzy upstream entries skipped: 0
   - untranslated upstream entries: 0
-  - no upstream counterpart: 357
+  - no upstream counterpart: 378
 - upstream plural forms (nplurals): 4
-- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 51; not used by the port: 2595
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
 - sample of port strings without an upstream counterpart:
   - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
   - `AboutDialog`: Running on Qt %1
@@ -158,5 +158,5 @@ Template: lupdate over port/app/src, port/udiff/src, port/idiff/src, port/blame/
   - `CloneDialog`: Include submodules (recursive)
   - `CloneDialog`: Progress of git clone appears here
   - `CloneDialog`: Clone into directory
-  - … 317 more — see the TODO markers in the .ts file
+  - … 338 more — see the TODO markers in the .ts file
 
