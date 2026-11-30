@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(tortoiseidiff
-    VERSION 0.1.0
+    VERSION 0.2.0
     DESCRIPTION "Cross-platform image diff tool (TortoiseIDiff port)"
     LANGUAGES CXX)
 

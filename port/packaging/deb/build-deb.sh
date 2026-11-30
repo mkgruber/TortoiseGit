@@ -7,10 +7,13 @@
 # ABI/dependency names are always right").
 #
 # The single package `tortoisegit` ships the whole product: the Qt 6
-# tortoisegit app, the tgit CLI + libtgitcore, and the shell integration
-# (Nautilus/Nemo extension, Dolphin servicemenus, menu helper, desktop
-# entry, icon) -- i.e. exactly what port/packaging/install.sh --system
-# installs, plus the binaries from port/core and port/app.
+# tortoisegit app, the tgit CLI + libtgitcore, the satellite tools
+# (tortoiseudiff, tortoiseidiff, tortoiseblame, tortoisemerge), the status
+# cache (tgitcache CLI + tgitcached daemon, plus its optional systemd user
+# unit), the .qm translation artifacts (share/tortoisegit/translations), and
+# the shell integration (Nautilus/Nemo extension, Dolphin servicemenus, menu
+# helper, desktop entry, icon) -- i.e. exactly what port/packaging/install.sh
+# --system installs, plus the binaries from the port/ CMake projects.
 #
 # Usage:  build-deb.sh <distro-label>
 #         e.g. build-deb.sh debian12   (labels: debian12, debian13,
@@ -21,8 +24,9 @@
 #         TGIT_PKG_JOBS        build jobs   (default: nproc, capped at 6)
 #
 # Requires: build-essential, cmake, ninja-build, pkg-config, libgit2-dev,
-# qt6-base-dev, qt6-base-dev-tools and the X11/XKB dev set (TESTENV.md
-# section 2), dpkg, binutils (objdump).
+# qt6-base-dev, qt6-base-dev-tools, qt6-l10n-tools (lrelease for the .qm
+# translations), qt6-translations-l10n (Qt's own qtbase_<lang>.qm copies)
+# and the X11/XKB dev set (TESTENV.md section 2), dpkg, binutils (objdump).
 #
 # shellcheck shell=sh
 
@@ -64,7 +68,10 @@ tgit_build_and_stage "$staging"
 # package, so it is excluded from the mapping.
 printf '== Computing Depends from the staged ELF binaries\n'
 sonames=$(
-    find "$staging/usr/bin" "$staging/usr/lib" -type f \( -name 'tortoisegit' -o -name 'tgit' -o -name 'libtgitcore.so.0*' \) -print0 |
+    find "$staging/usr/bin" "$staging/usr/lib" -type f \( \
+        -name 'tortoisegit' -o -name 'tgit' -o -name 'libtgitcore.so.0*' \
+        -o -name 'tortoiseudiff' -o -name 'tortoiseidiff' -o -name 'tortoiseblame' \
+        -o -name 'tortoisemerge' -o -name 'tgitcache' -o -name 'tgitcached' \) -print0 |
         xargs -0 -r objdump -p |
         sed -n 's/^[[:space:]]*NEEDED[[:space:]]\{1,\}\([^[:space:]]*\)[[:space:]]*$/\1/p' |
         sort -u |

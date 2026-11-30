@@ -16,7 +16,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(tgitcache
-	VERSION 0.1.0
+	VERSION 0.2.0
 	DESCRIPTION "TortoiseGit cross-platform status cache daemon (libgit2 + inotify)"
 	LANGUAGES C CXX)
 

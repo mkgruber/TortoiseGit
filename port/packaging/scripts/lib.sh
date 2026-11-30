@@ -22,19 +22,29 @@ tgit_die() {
 }
 
 # --- version ---------------------------------------------------------------
-# The port version is defined by the two component CMake projects; they must
-# agree.  Parsing it here (instead of duplicating it in the packaging) keeps
-# the CMake projects the single source of truth.  The install-smoke test then
-# asserts that the shipped binaries and package metadata carry this version.
+# The port version is defined by the component CMake projects; every packaged
+# component must carry the same version (the release workflow's version
+# agreement check -- in Phase 1.5 only port/core and port/app were compared,
+# v0.2.0 packages every component, so all seven must agree).  Parsing it here
+# (instead of duplicating it in the packaging) keeps the CMake projects the
+# single source of truth.  The install-smoke test then asserts that the
+# shipped binaries and package metadata carry this version.
+#
+# (port/translations is deliberately not in this list: it is the .ts/.qm
+# artifact pipeline, not a packaged binary, and keeps its own project version.)
 tgit_port_version() {
-    core=$(sed -n 's/^[[:space:]]*VERSION[[:space:]]\{1,\}\([0-9][0-9.]*\)[[:space:]]*$/\1/p' \
-        "$SRC_DIR/port/core/CMakeLists.txt" | sed -n '1p')
-    app=$(sed -n 's/^[[:space:]]*VERSION[[:space:]]\{1,\}\([0-9][0-9.]*\)[[:space:]]*$/\1/p' \
-        "$SRC_DIR/port/app/CMakeLists.txt" | sed -n '1p')
-    [ -n "$core" ] || tgit_die "cannot parse VERSION from $SRC_DIR/port/core/CMakeLists.txt"
-    [ -n "$app" ] || tgit_die "cannot parse VERSION from $SRC_DIR/port/app/CMakeLists.txt"
-    [ "$core" = "$app" ] || tgit_die "port/core ($core) and port/app ($app) versions disagree"
-    printf '%s\n' "$core"
+    version=''
+    for comp in core app udiff idiff blame merge cache; do
+        v=$(sed -n 's/^[[:space:]]*VERSION[[:space:]]\{1,\}\([0-9][0-9.]*\)[[:space:]]*$/\1/p' \
+            "$SRC_DIR/port/$comp/CMakeLists.txt" | sed -n '1p')
+        [ -n "$v" ] || tgit_die "cannot parse VERSION from $SRC_DIR/port/$comp/CMakeLists.txt"
+        if [ -z "$version" ]; then
+            version=$v
+        elif [ "$version" != "$v" ]; then
+            tgit_die "port/$comp ($v) and the other components ($version) versions disagree"
+        fi
+    done
+    printf '%s\n' "$version"
 }
 
 # --- work directories / parallelism ----------------------------------------
@@ -53,47 +63,130 @@ tgit_setup_workdir() {
     [ "$TGIT_PKG_JOBS" -le 6 ] || TGIT_PKG_JOBS=6
 }
 
-# --- build the two CMake projects and stage the whole product ---------------
+# --- locate lrelease across distros ------------------------------------------
+# The translations project searches PATH plus /usr/lib/qt6/{bin,tools} and
+# /usr/libexec/qt6; Fedora keeps its lrelease in /usr/lib64/qt6/bin, which is
+# outside that project's search paths.  Find the tool here (first match wins)
+# so the .qm artifacts build on every supported distro.
+tgit_find_lrelease() {
+    if command -v lrelease6 >/dev/null 2>&1; then
+        command -v lrelease6
+        return 0
+    fi
+    if command -v lrelease >/dev/null 2>&1; then
+        command -v lrelease
+        return 0
+    fi
+    for cand in \
+        /usr/lib/qt6/bin/lrelease \
+        /usr/lib/qt6/tools/lrelease \
+        /usr/libexec/qt6/lrelease \
+        /usr/lib64/qt6/bin/lrelease
+    do
+        if [ -x "$cand" ]; then
+            printf '%s\n' "$cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# --- build one of the port's CMake component projects ------------------------
+# $1: build dir name (under $TGIT_PKG_WORKDIR), $2: component directory name
+# (under port/), $3...: extra CMake defines (the component's tests are always
+# disabled by the caller: the release package pipeline builds the product,
+# the per-component CI workflows run the test suites).
+tgit_build_component() {
+    bdir=$1
+    comp=$2
+    shift 2
+    printf '== Building port/%s into %s\n' "$comp" "$bdir"
+    cmake -S "$SRC_DIR/port/$comp" -B "$TGIT_PKG_WORKDIR/$bdir" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        "$@" || return 1
+    cmake --build "$TGIT_PKG_WORKDIR/$bdir" --parallel "$TGIT_PKG_JOBS" || return 1
+}
+
+# --- build the component projects and stage the whole product ---------------
 # $1: staging root (DESTDIR).  Produces the complete install layout of the
 # port under $1/usr: the tortoisegit app (port/app), the tgit CLI plus
-# libtgitcore (port/core), and the shell integration (port/shell +
-# port/packaging via install.sh --system, i.e. exactly the layout the tested
-# user-level installer produces).  Development-only files (headers, the
-# unversioned libtgitcore.so symlink) are pruned: the release package is a
-# product, not a -dev package.
+# libtgitcore (port/core), the satellite tools (port/{udiff,idiff,blame,merge}),
+# the status cache daemon + CLI (port/cache), the .qm translation artifacts
+# (port/translations, section B2 install convention), and the shell
+# integration (port/shell + port/packaging via install.sh --system, i.e.
+# exactly the layout the tested user-level installer produces).
+# Development-only files (headers, the unversioned libtgitcore.so symlink)
+# are pruned: the release package is a product, not a -dev package.
 tgit_build_and_stage() {
     staging=$1
     [ -n "$staging" ] || tgit_die "tgit_build_and_stage: missing staging dir"
 
-    printf '== Building port/core (libtgitcore + tgit)\n'
-    # BUILD_SHARED_LIBS=ON turns libtgitcore into the versioned shared
-    # library the CMake project describes (VERSION/SOVERSION are already
-    # set on the target): the package then ships libtgitcore.so.0.* and
-    # tgit links it dynamically.  The default (static) build of port/core
+    # port/core: BUILD_SHARED_LIBS=ON turns libtgitcore into the versioned
+    # shared library the CMake project describes (VERSION/SOVERSION are
+    # already set on the target): the package then ships libtgitcore.so.0.*
+    # and tgit links it dynamically.  The default (static) build of port/core
     # is not affected.
-    cmake -S "$SRC_DIR/port/core" -B "$TGIT_PKG_WORKDIR/build-core" -G Ninja \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_INSTALL_PREFIX=/usr \
-        -DBUILD_SHARED_LIBS=ON \
-        -DTGITCORE_BUILD_TESTS=OFF \
-        -DTGITCORE_BUILD_CLI=ON || return 1
-    cmake --build "$TGIT_PKG_WORKDIR/build-core" --parallel "$TGIT_PKG_JOBS" || return 1
+    tgit_build_component build-core core \
+        -DBUILD_SHARED_LIBS=ON -DTGITCORE_BUILD_TESTS=OFF -DTGITCORE_BUILD_CLI=ON || return 1
+    tgit_build_component build-app app -DTORTOISEGIT_BUILD_TESTS=OFF || return 1
+    tgit_build_component build-udiff udiff -DTORTOISEUDIFF_BUILD_TESTS=OFF || return 1
+    tgit_build_component build-idiff idiff -DTORTOISEIDIFF_BUILD_TESTS=OFF || return 1
+    tgit_build_component build-blame blame -DTORTOISEBLAME_BUILD_TESTS=OFF || return 1
+    tgit_build_component build-merge merge -DTORTOISEMERGE_BUILD_TESTS=OFF || return 1
+    # port/cache builds port/core from the same checkout as a subproject
+    # (used as-is, never modified); with the shared library tgitcache and
+    # tgitcached link the same libtgitcore.so.0 the package ships (one code
+    # copy for every binary).  The sub-project's own install rules re-stage
+    # the identical library into the same path -- harmless, the package
+    # contains one copy of each file.
+    tgit_build_component build-cache cache \
+        -DBUILD_SHARED_LIBS=ON -DTGITCACHE_BUILD_TESTS=OFF || return 1
 
-    printf '== Building port/app (tortoisegit)\n'
-    cmake -S "$SRC_DIR/port/app" -B "$TGIT_PKG_WORKDIR/build-app" -G Ninja \
+    # port/translations: lrelease compiles ts/tortoisegit_<lang>.qm and the
+    # CMake logic copies Qt's own qtbase_<lang>.qm next to it when the build
+    # distro provides them (section B2 artifact contract).  Pass the lrelease
+    # we found (empty -> the project searches its own paths; a missing tool
+    # fails the artifact check below with a clear message).
+    printf '== Building port/translations (lrelease .qm artifacts)\n'
+    lrelease_bin=''
+    if lrelease_bin=$(tgit_find_lrelease); then
+        printf '   using lrelease: %s\n' "$lrelease_bin"
+    else
+        printf '   lrelease not found by the packaging scripts; letting CMake search\n'
+    fi
+    cmake -S "$SRC_DIR/port/translations" -B "$TGIT_PKG_WORKDIR/build-translations" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_INSTALL_PREFIX=/usr \
-        -DTORTOISEGIT_BUILD_TESTS=OFF || return 1
-    cmake --build "$TGIT_PKG_WORKDIR/build-app" --parallel "$TGIT_PKG_JOBS" || return 1
+        -DTORTOISEGIT_LRELEASE="$lrelease_bin" || return 1
+    cmake --build "$TGIT_PKG_WORKDIR/build-translations" --parallel "$TGIT_PKG_JOBS" || return 1
+    for lang in de es fr ru; do
+        [ -s "$TGIT_PKG_WORKDIR/build-translations/qm/tortoisegit_$lang.qm" ] \
+            || tgit_die "tortoisegit_$lang.qm was not built -- is lrelease installed? (Debian/Ubuntu: qt6-l10n-tools; Fedora: qt6-qttools)"
+    done
 
     printf '== Staging into %s\n' "$staging"
     rm -rf -- "$staging"
     DESTDIR="$staging" cmake --install "$TGIT_PKG_WORKDIR/build-core" || return 1
     DESTDIR="$staging" cmake --install "$TGIT_PKG_WORKDIR/build-app" || return 1
+    DESTDIR="$staging" cmake --install "$TGIT_PKG_WORKDIR/build-udiff" || return 1
+    DESTDIR="$staging" cmake --install "$TGIT_PKG_WORKDIR/build-idiff" || return 1
+    DESTDIR="$staging" cmake --install "$TGIT_PKG_WORKDIR/build-blame" || return 1
+    DESTDIR="$staging" cmake --install "$TGIT_PKG_WORKDIR/build-merge" || return 1
+    DESTDIR="$staging" cmake --install "$TGIT_PKG_WORKDIR/build-cache" || return 1
+    DESTDIR="$staging" cmake --install "$TGIT_PKG_WORKDIR/build-translations" || return 1
 
     # Shell integration + desktop entry + icon: reuse the tested installer
     # so the packaged layout and the manual layout can never diverge.
     sh "$SRC_DIR/port/packaging/install.sh" --system --prefix "$staging/usr" || return 1
+
+    # Optional systemd user unit for tgitcached (port/cache ships it under
+    # systemd/): the CLI auto-starts the daemon on demand, so no scriptlets
+    # are needed -- users who want it always on run
+    # `systemctl --user enable --now tgitcached.service`.  /usr/share/systemd/
+    # user is the vendor location for user units.
+    mkdir -p -- "$staging/usr/share/systemd/user"
+    cp -- "$SRC_DIR/port/cache/systemd/tgitcached.service" \
+        "$staging/usr/share/systemd/user/tgitcached.service" || return 1
 
     printf '== Pruning development-only files from the staging tree\n'
     rm -rf -- "$staging/usr/include"
@@ -110,16 +203,32 @@ tgit_build_and_stage() {
     for f in \
         "$staging/usr/bin/tortoisegit" \
         "$staging/usr/bin/tgit" \
+        "$staging/usr/bin/tortoiseudiff" \
+        "$staging/usr/bin/tortoiseidiff" \
+        "$staging/usr/bin/tortoiseblame" \
+        "$staging/usr/bin/tortoisemerge" \
+        "$staging/usr/bin/tgitcache" \
+        "$staging/usr/bin/tgitcached" \
         "$staging/usr/bin/tortoisegit-menu.sh" \
         "$staging/usr/share/nautilus-python/extensions/tortoisegit_nautilus.py" \
         "$staging/usr/share/nemo-python/extensions/tortoisegit_nautilus.py" \
         "$staging/usr/share/kio/servicemenus/org.tortoisegit.servicemenu.desktop" \
         "$staging/usr/share/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop" \
         "$staging/usr/share/applications/tortoisegit.desktop" \
-        "$staging/usr/share/icons/hicolor/256x256/apps/tortoisegit.png"
+        "$staging/usr/share/icons/hicolor/256x256/apps/tortoisegit.png" \
+        "$staging/usr/share/systemd/user/tgitcached.service"
     do
         [ -f "$f" ] || tgit_die "staged file missing after build/install: $f"
     done
     find "$staging/usr" \( -name 'libtgitcore.so.0*' \) -print | grep -q . \
         || tgit_die "libtgitcore.so.0 missing from the staging tree"
+    # Translations (section B2): every language of the starting set must be
+    # staged; Qt's own qtbase copies are optional per distro (skipped where
+    # the build system has none) and only counted here.
+    for lang in de es fr ru; do
+        [ -s "$staging/usr/share/tortoisegit/translations/tortoisegit_$lang.qm" ] \
+            || tgit_die "staged translation missing: tortoisegit_$lang.qm"
+    done
+    qtbase_qm=$(find "$staging/usr/share/tortoisegit/translations" -type f -name 'qtbase_*.qm' -print 2>/dev/null | wc -l)
+    printf '   translations staged: 4 app .qm + %s qtbase .qm copies\n' "$qtbase_qm"
 }

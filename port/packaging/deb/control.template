@@ -7,9 +7,14 @@ Maintainer: TortoiseGit Linux port <https://github.com/mkgruber/TortoiseGit>
 Depends: @DEPENDS@
 Recommends: @RECOMMENDS@
 Homepage: https://github.com/mkgruber/TortoiseGit
-Description: TortoiseGit for Linux: GUI, CLI and file-manager integration
- Cross-platform Phase 1 port of TortoiseGit: the tortoisegit Qt 6 GUI
+Description: TortoiseGit for Linux: GUI, CLI, tools and file-manager integration
+ Cross-platform port of TortoiseGit: the tortoisegit Qt 6 GUI
  application, the tgit command line interface built on libtgitcore
- (libgit2), and the shell integration for GNOME Files (Nautilus), Nemo
- and KDE Dolphin: context-menu entries, the application menu entry and
- icons. One package installs the whole product.
+ (libgit2), the satellite tools tortoiseudiff (diff viewer),
+ tortoiseidiff (image diff), tortoiseblame (blame viewer) and
+ tortoisemerge (3-way merge/conflict editor, usable as a git
+ mergetool), the status cache (tgitcache CLI + tgitcached daemon with
+ its optional systemd user unit), the German/Spanish/French/Russian UI
+ translations, and the shell integration for GNOME Files (Nautilus),
+ Nemo and KDE Dolphin: context-menu entries, the application menu entry
+ and icons. One package installs the whole product.

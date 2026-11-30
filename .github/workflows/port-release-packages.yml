@@ -8,7 +8,10 @@
 #
 # Per distro, inside that distro's container:
 #   1. install the build dependencies,
-#   2. build + package the whole product (port/packaging/{deb,rpm}/build-*.sh),
+#   2. build + package the whole product (port/packaging/{deb,rpm}/build-*.sh;
+#      the staged DESTDIR tree covers every v0.2.0 component: core, app,
+#      udiff, idiff, blame, merge, cache, translations + the shell
+#      integration),
 #   3. install the built package and run the install smoke test
 #      (port/packaging/scripts/smoke-test-installed.sh) -- BEFORE uploading,
 #   4. upload the package as a workflow artifact.
@@ -62,6 +65,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Version agreement (all seven packaged components)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SCRIPT_DIR="$PWD/port/packaging/scripts"
+          # shellcheck source=/dev/null
+          . "$SCRIPT_DIR/lib.sh"
+          v=$(tgit_port_version)
+          echo "version agreement: core, app, udiff, idiff, blame, merge, cache all report $v"
+
       - name: Install build dependencies
         shell: bash
         run: |
@@ -70,6 +83,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build pkg-config libgit2-dev \
             qt6-base-dev qt6-base-dev-tools \
+            qt6-l10n-tools qt6-translations-l10n \
             libxkbcommon-dev libx11-dev libx11-xcb-dev libxcb1-dev \
             libxcb-xkb-dev libxcb-xinerama0-dev libxext-dev libxfixes-dev \
             libxi-dev libxrender-dev libgl1-mesa-dev \
@@ -129,12 +143,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Version agreement (all seven packaged components)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SCRIPT_DIR="$PWD/port/packaging/scripts"
+          # shellcheck source=/dev/null
+          . "$SCRIPT_DIR/lib.sh"
+          v=$(tgit_port_version)
+          echo "version agreement: core, app, udiff, idiff, blame, merge, cache all report $v"
+
       - name: Install build dependencies
         shell: bash
         run: |
           set -euxo pipefail
           dnf -y install gcc-c++ cmake ninja-build pkgconf-pkg-config \
-            libgit2-devel qt6-qtbase-devel rpm-build git desktop-file-utils findutils
+            libgit2-devel qt6-qtbase-devel \
+            qt6-qttools qt6-qttranslations \
+            rpm-build git desktop-file-utils findutils
 
       - name: Build the .rpm
         shell: bash
