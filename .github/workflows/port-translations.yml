@@ -1,0 +1,65 @@
+name: port-translations
+
+on:
+  pull_request:
+  push:
+    branches: ['port/**']
+
+permissions:
+  contents: read
+
+jobs:
+  translations:
+    name: i18n pipeline (lupdate/lrelease + po2ts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build \
+            qt6-l10n-tools qt6-tools-dev-tools \
+            python3 python3-pytest
+          # Qt's own translations for the qtbase_<lang>.qm copies (optional,
+          # the CMake logic skips them when absent)
+          sudo apt-get install -y --no-install-recommends qt6-translations-l10n \
+            || echo "WARN: qt6-translations-l10n unavailable — qtbase copies skipped"
+
+      - name: Configure
+        run: cmake -S port/translations -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build .qm artifacts (lrelease)
+        run: cmake --build build --parallel 4
+
+      - name: List artifacts (§B2 contract)
+        run: |
+          ls -la build/qm/
+          for lang in de es fr ru; do
+            test -s "build/qm/tortoisegit_${lang}.qm" \
+              || { echo "FAIL: missing tortoisegit_${lang}.qm"; exit 1; }
+          done
+
+      - name: Test (pytest via CTest)
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Install smoke (XDG_DATA_DIRS convention)
+        run: |
+          cmake --install build --prefix "$PWD/stage/usr"
+          find stage/usr/share/tortoisegit/translations -name '*.qm' -printf '%f\n' | sort
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: port-translations-logs
+          path: |
+            build/Testing/Temporary/LastTest.log
+            build/CMakeCache.txt
+            build/qm/
+          if-no-files-found: ignore
