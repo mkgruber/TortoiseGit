@@ -2,13 +2,16 @@
 # Main application entry for the TortoiseGit Phase 1 Linux port (port/app).
 # Installed by port/packaging/install.sh to
 #   ~/.local/share/applications/ (user) or /usr/local/share/applications/
-# Exec uses the CLI contract of PORTING.md section 5: `tortoisegit about`
-# opens the About dialog (as TortoiseProc.exe does without parameters).
+# Exec uses the CLI contract of PORTING.md section 5: `tortoisegit --command
+# about` opens the About dialog. Note: a bare positional argument is a usage
+# error in the app's CLI (exit 2), so "tortoisegit about" would silently fail;
+# the argument-less form `tortoisegit` would also open About (as
+# TortoiseProc.exe does without parameters).
 Type=Application
 Name=TortoiseGit
 GenericName=Git GUI
 Comment=TortoiseGit for Linux: commit, log, sync and settings for your git worktrees
-Exec=tortoisegit about
+Exec=tortoisegit --command about
 Icon=tortoisegit
 Terminal=false
 Categories=Development;RevisionControl;

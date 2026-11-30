@@ -48,9 +48,11 @@ class TestApplicationEntry:
         entry = parser["Desktop Entry"]
         assert entry["Type"] == "Application"
         assert entry["Name"] == "TortoiseGit"
-        # CLI contract (PORTING.md section 5): `tortoisegit about` opens the
-        # About dialog, like TortoiseProc.exe without parameters.
-        assert entry["Exec"] == "tortoisegit about"
+        # CLI contract (PORTING.md section 5): `--command about` opens the
+        # About dialog. The bare positional form "tortoisegit about" is a
+        # usage error in the app's CLI (exit 2), so it must not appear here;
+        # the argument-less `tortoisegit` would be equally valid.
+        assert entry["Exec"] == "tortoisegit --command about"
         assert entry["Icon"] == "tortoisegit"
         assert entry["Terminal"] == "false"
         assert "Development" in entry["Categories"]
