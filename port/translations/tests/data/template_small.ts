@@ -44,6 +44,10 @@ Line two</source>
         <source>Quote's &amp; &lt;markup&gt;</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>Unmatched numerus</source>
+        <translation type="unfinished"><numerusform></numerusform><numerusform></numerusform></translation>
+    </message>
 </context>
 <context>
     <name>OtherContext</name>

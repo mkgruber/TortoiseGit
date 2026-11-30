@@ -387,14 +387,26 @@ def _remove_todo_comments(message):
 def _set_unfinished(message, translation, reason):
     translation.attrib.clear()
     translation.attrib["type"] = "unfinished"
-    translation.text = ""
-    for child in list(translation):
-        translation.remove(child)
     comment = ET.Element("translatorcomment")
     comment.text = "TODO: " + reason
     source = message.find("source")
     idx = list(message).index(source) + 1 if source is not None else 0
     message.insert(idx, comment)
+    if message.get("numerus") == "yes":
+        # Numerus messages keep their empty <numerusform> placeholders
+        # (lupdate creates them per the catalog language); only their
+        # text is dropped.  Synthesize one if a hand-made catalog has none.
+        forms = translation.findall("numerusform")
+        if not forms:
+            ET.SubElement(translation, "numerusform")
+            forms = translation.findall("numerusform")
+        for form in forms:
+            form.text = ""
+        translation.text = None
+    else:
+        translation.text = ""
+        for child in list(translation):
+            translation.remove(child)
 
 
 def _apply_singular(translation, text):
