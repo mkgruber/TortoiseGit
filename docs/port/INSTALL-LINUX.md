@@ -101,7 +101,7 @@ v0.2.0):
 | `tgitcache` | status cache CLI: `register`/`status`/`list`/`unregister`/`stop`; starts the daemon on demand |
 | `tgitcached` | the status cache daemon (unix socket + inotify + libgit2); optional systemd user unit shipped at `/usr/share/systemd/user/tgitcached.service` |
 | `tortoisegit_<lang>.qm` + `qtbase_<lang>.qm` | UI translations (de/es/fr/ru) in `share/tortoisegit/translations/` — see section 2.5 |
-| shell integration files | Nautilus/Nemo extension, Dolphin servicemenus, `tortoisegit-menu.sh`, desktop entry, icon |
+| shell integration files | Nautilus/Nemo extension, Dolphin servicemenus, `tortoisegit-menu.sh`, desktop entry, app icon, `tgit-*` overlay emblems |
 
 **What the package installs** (the system-wide layout, identical to an
 `install.sh --system --prefix /usr` install plus the built binaries):

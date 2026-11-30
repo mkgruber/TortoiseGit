@@ -157,6 +157,12 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
+          # The fedora container image restricts rpm to installing only
+          # en_US language files (/etc/rpm/macros.image-language-conf):
+          # drop that restriction first, otherwise qt6-qttranslations puts
+          # only its *_en.qm on disk and the built package cannot ship the
+          # qtbase_<lang>.qm copies (section B2).
+          rm -f /etc/rpm/macros.image-language-conf
           dnf -y install gcc-c++ cmake ninja-build pkgconf-pkg-config \
             libgit2-devel qt6-qtbase-devel \
             qt6-qttools-devel qt6-qttranslations \
