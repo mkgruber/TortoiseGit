@@ -35,6 +35,7 @@ private slots:
     void newCommandsParse();
     void cloneDoesNotRequirePath();
     void newCommandsRequirePath();
+    void revisionGraphCommandParses();
     void clonePrefillOptions();
     void renamePrefillOptions();
     void ignorePatternPrefill();
@@ -278,7 +279,7 @@ void tst_Cli::newCommandsRequirePath()
                                    QStringLiteral("cleanup"), QStringLiteral("resolve"),
                                    QStringLiteral("tag"), QStringLiteral("stash"),
                                    QStringLiteral("rename"), QStringLiteral("ignore"),
-                                   QStringLiteral("export")}) {
+                                   QStringLiteral("export"), QStringLiteral("revisiongraph")}) {
         const Cli::ParsedCommandLine posix = Cli::parse({QStringLiteral("--command"), command});
         QVERIFY2(!posix.errors.isEmpty(),
                  qPrintable(QStringLiteral("POSIX style must require a path for %1").arg(command)));
@@ -286,6 +287,31 @@ void tst_Cli::newCommandsRequirePath()
         QVERIFY2(!windows.errors.isEmpty(),
                  qPrintable(QStringLiteral("Windows style must require a path for %1").arg(command)));
     }
+}
+
+void tst_Cli::revisionGraphCommandParses()
+{
+    // v2.1 addition: both syntaxes, path required.
+    const Cli::ParsedCommandLine posix = Cli::parse(
+        {QStringLiteral("--command"), QStringLiteral("revisiongraph"),
+         QStringLiteral("--path"), QStringLiteral("/repo")});
+    QCOMPARE(posix.command, QStringLiteral("revisiongraph"));
+    QCOMPARE(posix.path, QStringLiteral("/repo"));
+    QVERIFY(posix.errors.isEmpty());
+
+    const Cli::ParsedCommandLine windows = Cli::parse(
+        {QStringLiteral("/command:revisiongraph"), QStringLiteral("/path:/repo")});
+    QCOMPARE(windows.command, QStringLiteral("revisiongraph"));
+    QVERIFY(windows.errors.isEmpty());
+
+    const Cli::ParsedCommandLine equals = Cli::parse(
+        {QStringLiteral("--command=revisiongraph"), QStringLiteral("--path=/repo")});
+    QCOMPARE(equals.command, QStringLiteral("revisiongraph"));
+    QVERIFY(equals.errors.isEmpty());
+
+    // missing path -> usage error
+    const Cli::ParsedCommandLine noPath = Cli::parse({QStringLiteral("--command"), QStringLiteral("revisiongraph")});
+    QVERIFY(!noPath.errors.isEmpty());
 }
 
 void tst_Cli::clonePrefillOptions()
@@ -397,6 +423,9 @@ void tst_Cli::usageAndVersionText()
                                    QStringLiteral("ignore"), QStringLiteral("export")}) {
         QVERIFY2(usage.contains(command), qPrintable(QStringLiteral("usage must mention %1").arg(command)));
     }
+    // the v2.1 addition is documented as well
+    QVERIFY(usage.contains(QStringLiteral("revisiongraph")));
+    QVERIFY(usage.contains(QStringLiteral("v2.1")));
     QVERIFY(usage.contains(QStringLiteral("--url")));
     QVERIFY(usage.contains(QStringLiteral("--from")));
     QVERIFY(usage.contains(QStringLiteral("--to")));

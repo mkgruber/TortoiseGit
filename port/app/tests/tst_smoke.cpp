@@ -82,6 +82,9 @@ void tst_Smoke::helpFlag()
                  qPrintable(QStringLiteral("help must mention %1").arg(command)));
     }
 
+    // ... and the v2.1 addition
+    QVERIFY(result.stdOut.contains(QStringLiteral("revisiongraph")));
+
     // short form and TortoiseProc style work as well
     QCOMPARE(runApp({QStringLiteral("-h")}).exitCode, 0);
     QCOMPARE(runApp({QStringLiteral("/help")}).exitCode, 0);
@@ -151,7 +154,7 @@ void tst_Smoke::headlessPhase2CommandInsideWorktreeExitsOne()
                                    QStringLiteral("cleanup"), QStringLiteral("resolve"),
                                    QStringLiteral("tag"), QStringLiteral("stash"),
                                    QStringLiteral("rename"), QStringLiteral("ignore"),
-                                   QStringLiteral("export")}) {
+                                   QStringLiteral("export"), QStringLiteral("revisiongraph")}) {
         const ProcResult result = runApp({QStringLiteral("--command"), command,
                                           QStringLiteral("--path"), repo, QStringLiteral("--headless")});
         QVERIFY2(result.started, qPrintable(QStringLiteral("%1 did not start").arg(command)));
