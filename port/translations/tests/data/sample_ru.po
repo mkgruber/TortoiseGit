@@ -1,0 +1,13 @@
+# Synthetic Russian-style .po fixture with three plural forms, for the
+# Qt numerus mapping tests.
+msgid ""
+msgstr ""
+"Project-Id-Version: TortoiseGit-Test-RU\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "%n file(s)"
+msgid_plural "%n file(s)"
+msgstr[0] "%n файл"
+msgstr[1] "%n файла"
+msgstr[2] "%n файлов"
