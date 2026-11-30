@@ -30,6 +30,13 @@ bool file_exists(const std::string& path)
 
 Result<detail::ConfigPtr> open_config_file(const std::string& path)
 {
+	// single choke point for get/set/unset on both levels: config access
+	// may be the FIRST libgit2 use of the process (e.g. `tgit config
+	// --global` without a repository), so ensure libgit2 is initialized
+	// here — git_config_open_ondisk otherwise fails with "library has
+	// not been initialized"
+	detail::ensure_libgit2();
+
 	if (!file_exists(path))
 	{
 		// git_config_open_ondisk needs an existing file; create it empty

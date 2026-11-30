@@ -10,6 +10,7 @@
 #include "helpers.hpp"
 
 #include "tgitcore/branch.hpp"
+#include "tgitcore/config.hpp"
 #include "tgitcore/log.hpp"
 #include "tgitcore/status.hpp"
 #include "tgitcore/stash.hpp"
@@ -197,6 +198,27 @@ TEST_CASE("cli: commit and config round trips", "[integration][cli]")
 		auto proc = run_cli({"config", "get", "missing.key"}, repo.workdir_path());
 		CHECK(proc.exit_code == 1);
 		CHECK(proc.err.find("missing.key") != std::string::npos);
+	}
+
+	SECTION("config --global works in a fresh child process")
+	{
+		// regression: with --global no repository is opened, so the tgit
+		// child process must initialize libgit2 itself; before the fix,
+		// git_config_open_ondisk failed as the first libgit2 call
+		// ("library has not been initialized") — deliberately run the
+		// CLI outside any repository, in a plain temp directory
+		TempDir plain;
+		REQUIRE(set_config(Repository{}, "tgitcore.cli.global", "written-by-test", ConfigLevel::Global));
+
+		auto got = run_cli({"config", "get", "tgitcore.cli.global", "--global"}, plain.str());
+		REQUIRE(got.exit_code == 0);
+		CHECK(got.out == "written-by-test\n");
+
+		auto set = run_cli({"config", "set", "tgitcore.cli.global", "written-by-cli", "--global"}, plain.str());
+		REQUIRE(set.exit_code == 0);
+		CHECK(get_global_config("tgitcore.cli.global").value().value() == "written-by-cli");
+
+		REQUIRE(unset_config(Repository{}, "tgitcore.cli.global", ConfigLevel::Global));
 	}
 
 	SECTION("config without action is a usage error")
