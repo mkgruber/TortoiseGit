@@ -125,6 +125,7 @@ v0.2.0):
 /usr/share/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop   (Dolphin >= 20.04)
 /usr/share/applications/tortoisegit.desktop
 /usr/share/icons/hicolor/256x256/apps/tortoisegit.png
+/usr/share/icons/hicolor/scalable/emblems/tgit-*.svg   (overlay status emblems)
 ```
 
 **Troubleshooting package installs:**
