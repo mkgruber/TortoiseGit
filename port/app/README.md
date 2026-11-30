@@ -296,9 +296,12 @@ test; no X server or Xvfb required):
   (unmerged files, MERGE_HEAD state), rebase conflict / abort, revert from
   HEAD and a specific revision, cleanup dry-run + `git clean`, tag
   list/create/delete (lightweight + annotated), stash save/apply/pop/drop
-  (keep-index, include-untracked), rename, ignore writes, glob-pattern
-  matching, tar/zip/directory export and a `git mergetool` round-trip with a
-  fake merge tool — against fixture repositories created in `QTemporaryDir`.
+  (include-untracked) and an explicit keep-index test asserting that
+  `--keep-index` leaves the staged content intact in index and work tree
+  while the unstaged delta goes into the stash, rename, ignore writes,
+  glob-pattern matching, tar/zip/directory export and a `git mergetool`
+  round-trip with a fake merge tool — against fixture repositories created in
+  `QTemporaryDir`.
 - `tst_models` — StatusModel / LogModel row and column counts, data roles,
   header data, and the staged-toggle behavior against a temporary repository.
 - `tst_graphmodel` — the revision-graph lane layout: injected synthetic
@@ -319,8 +322,10 @@ test; no X server or Xvfb required):
   repositories: prefills (clone/rename/ignore), an end-to-end streamed clone
   and an end-to-end conflicted merge through the dialog (conflicts dialog
   opens and lists the unmerged path), mark-resolved in the Resolve dialog,
-  tag create through the Tag manager, stash save through the Stash manager,
-  revert/rename/ignore/export through their dialogs, the cleanup preview
+  tag create through the Tag manager, stash save through the Stash manager
+  (including an end-to-end keep-index run asserting the staged content
+  survives in index and work tree), revert/rename/ignore/export through
+  their dialogs, the cleanup preview
   tree, the Settings "External tools" round-trip, the CommitHistory file
   (dedupe, 25-entry cap) and the Log dialog's "Copy SHA" action.
 - `tst_dialogs3` — the Wave-B wiring offscreen: the Revision Graph dialog

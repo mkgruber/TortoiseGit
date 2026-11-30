@@ -45,6 +45,7 @@ private slots:
     void cleanupDryRunAndClean();
     void tagOperations();
     void stashOperations();
+    void stashKeepIndex();
     void renameOperation();
     void ignoreOperations();
     void patternMatching();
@@ -965,6 +966,54 @@ void tst_GitService::stashOperations()
     QVERIFY(!QFileInfo::exists(dir + QStringLiteral("/new.txt")));
     QVERIFY(git.stashPop(0).ok());
     QVERIFY(QFileInfo::exists(dir + QStringLiteral("/new.txt")));
+}
+
+void tst_GitService::stashKeepIndex()
+{
+    // Explicit regression test for the --keep-index pass-through (a README
+    // hygiene item: the suite claimed keep-index coverage it did not have).
+    // git stash push --keep-index stashes all local modifications but leaves
+    // the staged content intact in the index AND the work tree; only the
+    // unstaged delta on top disappears into the stash.
+    const QString dir = makeRepoWithCommit();
+    requireRepo(dir);
+    GitService git(dir);
+    bool ok = false;
+
+    QVERIFY(writeFile(dir, QStringLiteral("file.txt"), QStringLiteral("initial\nstaged\n")));
+    QVERIFY(gitRun(dir, {QStringLiteral("add"), QStringLiteral("file.txt")}));
+    QVERIFY(writeFile(dir, QStringLiteral("file.txt"), QStringLiteral("initial\nstaged\nworktree\n")));
+
+    const GitService::Result save = git.stashSave(QStringLiteral("keep index"), true, false);
+    QVERIFY2(save.ok(), qPrintable(save.combinedError()));
+
+    // the staged content survived in the work tree file
+    QFile kept(QDir(dir).filePath(QStringLiteral("file.txt")));
+    QVERIFY(kept.open(QIODevice::ReadOnly));
+    const QString content = QString::fromUtf8(kept.readAll());
+    kept.close();
+    QCOMPARE(content, QStringLiteral("initial\nstaged\n"));
+
+    // ... and is still staged: "M " with no work-tree changes on top
+    const QList<GitService::StatusEntry> status = git.status(&ok);
+    QVERIFY(ok);
+    QCOMPARE(status.size(), 1);
+    QCOMPARE(status.at(0).path, QStringLiteral("file.txt"));
+    QVERIFY(status.at(0).staged());
+    QVERIFY(!status.at(0).hasWorktreeChanges());
+
+    // the stash entry holds the full state (staged + the unstaged delta)
+    const QList<GitService::StashInfo> stashes = git.stashList(&ok);
+    QVERIFY(ok);
+    QCOMPARE(stashes.size(), 1);
+    QVERIFY(stashes.at(0).subject.contains(QStringLiteral("keep index")));
+    const GitService::Result shown = GitService::runIn(dir,
+        {QStringLiteral("stash"), QStringLiteral("show"), QStringLiteral("-p")});
+    QVERIFY(shown.ok());
+    QVERIFY(shown.stdOut.contains(QStringLiteral("worktree")));
+
+    // drop it to leave the fixture clean for the next test
+    QVERIFY(git.stashDrop(0).ok());
 }
 
 void tst_GitService::renameOperation()
