@@ -1,5 +1,5 @@
 [Desktop Entry]
-# TortoiseGit servicemenu for KDE Dolphin / Konqueror (Phase 1 Linux port).
+# TortoiseGit servicemenu for KDE Dolphin / Konqueror (Linux port, Wave B).
 #
 # Install locations (see docs/port/INSTALL-LINUX.md and port/packaging/install.sh):
 #   ~/.local/share/kio/servicemenus/      user, KDE Plasma 6 (KF6)
@@ -12,20 +12,24 @@
 #
 # Servicemenus are static: they appear for every directory; the worktree check
 # and the launch of the tortoisegit app happen in tortoisegit-menu.sh
-# (PORTING.md section 5 CLI contract), which degrades gracefully when the app
-# is not installed.
+# (PORTING.md section 5 + ROADMAP-PHASE2.md section 5.1 CLI contracts),
+# which degrades gracefully when the app is not installed.  The command set
+# mirrors the Nautilus extension (clone + the sixteen worktree commands).
+#
+# Overlay icons for Dolphin (KIO slave) are out of scope for this wave;
+# Nautilus/Nemo emblems are covered by the nautilus extension.
 Type=Service
 X-KDE-ServiceTypes=KonqPopupMenu/Plugin
 MimeType=inode/directory;
-Actions=tgit-about;tgit-commit;tgit-log;tgit-sync;tgit-settings;
+Actions=tgit-clone;tgit-commit;tgit-log;tgit-sync;tgit-switch;tgit-merge;tgit-rebase;tgit-revert;tgit-cleanup;tgit-resolve;tgit-tag;tgit-stash;tgit-rename;tgit-ignore;tgit-export;tgit-settings;tgit-about;
 X-KDE-Priority=TopLevel
 X-KDE-Submenu=TortoiseGit
 Icon=tortoisegit
 
-[Desktop Action tgit-about]
-Name=About
+[Desktop Action tgit-clone]
+Name=Clone...
 Icon=tortoisegit
-Exec=tortoisegit-menu.sh about %F
+Exec=tortoisegit-menu.sh clone %F
 
 [Desktop Action tgit-commit]
 Name=Commit...
@@ -42,7 +46,67 @@ Name=Sync...
 Icon=tortoisegit
 Exec=tortoisegit-menu.sh sync %F
 
+[Desktop Action tgit-switch]
+Name=Switch/Checkout...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh switch %F
+
+[Desktop Action tgit-merge]
+Name=Merge...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh merge %F
+
+[Desktop Action tgit-rebase]
+Name=Rebase...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh rebase %F
+
+[Desktop Action tgit-revert]
+Name=Revert...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh revert %F
+
+[Desktop Action tgit-cleanup]
+Name=Cleanup
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh cleanup %F
+
+[Desktop Action tgit-resolve]
+Name=Resolve...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh resolve %F
+
+[Desktop Action tgit-tag]
+Name=Tag...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh tag %F
+
+[Desktop Action tgit-stash]
+Name=Stash...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh stash %F
+
+[Desktop Action tgit-rename]
+Name=Rename...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh rename %F
+
+[Desktop Action tgit-ignore]
+Name=Ignore...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh ignore %F
+
+[Desktop Action tgit-export]
+Name=Export...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh export %F
+
 [Desktop Action tgit-settings]
 Name=Settings...
 Icon=tortoisegit
 Exec=tortoisegit-menu.sh settings %F
+
+[Desktop Action tgit-about]
+Name=About
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh about %F

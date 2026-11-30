@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <title>TortoiseGit: deleted (removed from index or worktree)</title>
+  <circle cx="24" cy="24" r="21" fill="#e01b24"/>
+  <path d="M13 13l22 22M35 13L13 35" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+</svg>
