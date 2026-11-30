@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QRegularExpression>
 
 namespace
 {
@@ -29,6 +30,44 @@ bool isFullSha(const QString &value)
             return false;
     }
     return true;
+}
+
+// Runs an arbitrary external program (git, or tar for the "directory" export
+// format) in the given directory. Same Result semantics as GitService::run().
+GitService::Result runProcess(const QString &program, const QString &dir,
+                              const QStringList &args, int timeoutMs)
+{
+    GitService::Result result;
+    if (!dir.isEmpty() && !QFileInfo(dir).isDir()) {
+        result.stdErr = QStringLiteral("working directory '%1' does not exist").arg(dir);
+        return result;
+    }
+
+    QProcess process;
+    if (!dir.isEmpty())
+        process.setWorkingDirectory(dir);
+    applyCommonEnvironment(process);
+
+    process.start(program, args);
+    if (!process.waitForStarted(5000)) {
+        result.stdErr = QStringLiteral("failed to start %1 (is it installed and on PATH?)").arg(program);
+        return result;
+    }
+    if (!process.waitForFinished(timeoutMs)) {
+        if (process.state() != QProcess::NotRunning) {
+            process.kill();
+            process.waitForFinished(3000);
+        }
+        result.timedOut = true;
+        result.stdErr = QStringLiteral("%1 %2 timed out").arg(program, args.value(0));
+        return result;
+    }
+
+    result.started = true;
+    result.exitCode = (process.exitStatus() == QProcess::NormalExit) ? process.exitCode() : -1;
+    result.stdOut = QString::fromUtf8(process.readAllStandardOutput());
+    result.stdErr = QString::fromUtf8(process.readAllStandardError());
+    return result;
 }
 
 } // namespace
@@ -64,37 +103,7 @@ GitService::GitService(const QString &workDir, QObject *parent)
 
 GitService::Result GitService::runIn(const QString &dir, const QStringList &args, int timeoutMs)
 {
-    Result result;
-    if (!dir.isEmpty() && !QFileInfo(dir).isDir()) {
-        result.stdErr = QStringLiteral("working directory '%1' does not exist").arg(dir);
-        return result;
-    }
-
-    QProcess process;
-    if (!dir.isEmpty())
-        process.setWorkingDirectory(dir);
-    applyCommonEnvironment(process);
-
-    process.start(QStringLiteral("git"), args);
-    if (!process.waitForStarted(5000)) {
-        result.stdErr = QStringLiteral("failed to start git (is git installed and on PATH?)");
-        return result;
-    }
-    if (!process.waitForFinished(timeoutMs)) {
-        if (process.state() != QProcess::NotRunning) {
-            process.kill();
-            process.waitForFinished(3000);
-        }
-        result.timedOut = true;
-        result.stdErr = QStringLiteral("git %1 timed out").arg(args.value(0));
-        return result;
-    }
-
-    result.started = true;
-    result.exitCode = (process.exitStatus() == QProcess::NormalExit) ? process.exitCode() : -1;
-    result.stdOut = QString::fromUtf8(process.readAllStandardOutput());
-    result.stdErr = QString::fromUtf8(process.readAllStandardError());
-    return result;
+    return runProcess(QStringLiteral("git"), dir, args, timeoutMs);
 }
 
 GitService::Result GitService::run(const QStringList &args, int timeoutMs) const
@@ -436,4 +445,663 @@ GitService::Result GitService::createBranch(const QString &name, const QString &
 GitService::Result GitService::switchToRevision(const QString &sha) const
 {
     return run({QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("--detach"), sha});
+}
+
+
+// ---- refs (switch / merge / rebase pickers) --------------------------------
+
+QString GitService::CleanItem::groupText() const
+{
+    switch (kind) {
+    case UntrackedFile: return QStringLiteral("Untracked files");
+    case UntrackedDir:  return QStringLiteral("Untracked directories");
+    case IgnoredEntry:  return QStringLiteral("Ignored files");
+    }
+    return QStringLiteral("Untracked files");
+}
+
+// Parses for-each-ref output: one record per line, fields separated by %09
+// (tab). Ref names cannot contain tabs or newlines (git refname rules); the
+// subject is always the LAST field, so a tab inside a subject only splits
+// that field — the consumers re-join it.
+namespace
+{
+
+QList<QStringList> parseForEachRef(const GitService::Result &r)
+{
+    QList<QStringList> records;
+    const QStringList lines = r.stdOut.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString &line : lines)
+        records.append(line.split(QChar(u'\t')));
+    return records;
+}
+
+// The fields after `first` belong to the (tab-containing) last field.
+QString tailJoined(const QStringList &fields, int first)
+{
+    if (fields.size() <= first)
+        return QString();
+    return QStringList(fields.mid(first)).join(QChar(u'\t'));
+}
+
+} // namespace
+
+QList<GitService::RefInfo> GitService::refs(bool *okOut, QString *errorOut) const
+{
+    QList<RefInfo> result;
+    const Result local = run({QStringLiteral("for-each-ref"),
+                               QStringLiteral("refs/heads"),
+                               QStringLiteral("--format=%(refname:short)%09%(HEAD)%09%(upstream:short)%09%(contents:subject)")});
+    const Result remote = run({QStringLiteral("for-each-ref"),
+                                QStringLiteral("refs/remotes"),
+                                QStringLiteral("--format=%(refname:short)%09%(contents:subject)")});
+    const Result tag = run({QStringLiteral("for-each-ref"),
+                            QStringLiteral("refs/tags"),
+                            QStringLiteral("--format=%(refname:short)%09%(contents:subject)")});
+    if (!local.ok() || !remote.ok() || !tag.ok()) {
+        const Result &failed = !local.ok() ? local : (!remote.ok() ? remote : tag);
+        report(okOut, errorOut, false, failed.combinedError());
+        return result;
+    }
+
+    for (const QStringList &fields : parseForEachRef(local)) {
+        if (fields.size() < 4)
+            continue;
+        RefInfo info;
+        info.name = fields.at(0);
+        info.type = QStringLiteral("branch");
+        info.current = fields.at(1) == QLatin1String("*");
+        info.upstream = fields.at(2);
+        info.subject = tailJoined(fields, 3);
+        result.append(info);
+    }
+    for (const QStringList &fields : parseForEachRef(remote)) {
+        if (fields.size() < 2)
+            continue;
+        const QString &name = fields.at(0);
+        // Skip symbolic remote HEAD placeholders like "origin/HEAD".
+        if (name.endsWith(QLatin1String("/HEAD")))
+            continue;
+        RefInfo info;
+        info.name = name;
+        info.type = QStringLiteral("remote");
+        info.subject = tailJoined(fields, 1);
+        result.append(info);
+    }
+    for (const QStringList &fields : parseForEachRef(tag)) {
+        if (fields.size() < 2)
+            continue;
+        RefInfo info;
+        info.name = fields.at(0);
+        info.type = QStringLiteral("tag");
+        info.subject = tailJoined(fields, 1);
+        result.append(info);
+    }
+    report(okOut, errorOut, true, QString());
+    return result;
+}
+
+// ---- clone ------------------------------------------------------------------
+
+QStringList GitService::cloneArgs(const QString &url, const QString &targetDir, bool recursive)
+{
+    // --progress: git only reports progress on a terminal otherwise, and the
+    // Clone dialog streams the output through a pipe.
+    QStringList args{QStringLiteral("clone"), QStringLiteral("--progress")};
+    if (recursive)
+        args << QStringLiteral("--recursive");
+    args << url;
+    if (!targetDir.trimmed().isEmpty())
+        args << targetDir.trimmed();
+    return args;
+}
+
+GitService::Result GitService::clone(const QString &url, const QString &targetDir, bool recursive) const
+{
+    if (url.trimmed().isEmpty()) {
+        Result result;
+        result.started = true;
+        result.exitCode = 1;
+        result.stdErr = QStringLiteral("no clone URL given");
+        return result;
+    }
+    return run(cloneArgs(url, targetDir, recursive));
+}
+
+// ---- switch / dirty-state guard ---------------------------------------------
+
+bool GitService::isDirty(bool *okOut, QString *errorOut) const
+{
+    bool ok = false;
+    QString error;
+    const QList<StatusEntry> entries = status(&ok, &error);
+    if (!ok) {
+        report(okOut, errorOut, false, error);
+        return false;
+    }
+    report(okOut, errorOut, true, QString());
+    for (const StatusEntry &entry : entries) {
+        // Untracked files never block a checkout; tracked changes do.
+        if (!entry.untracked() && (entry.staged() || entry.hasWorktreeChanges()))
+            return true;
+    }
+    return false;
+}
+
+GitService::Result GitService::switchBranch(const QString &name) const
+{
+    return run({QStringLiteral("checkout"), name});
+}
+
+GitService::Result GitService::createTrackingBranch(const QString &remoteRef) const
+{
+    // "origin/feature" -> local "feature" tracking "origin/feature"; git
+    // refuses when the local branch already exists (the error is surfaced).
+    const int slash = remoteRef.indexOf(QLatin1Char('/'));
+    const QString localName = slash > 0 ? remoteRef.mid(slash + 1) : remoteRef;
+    return run({QStringLiteral("checkout"), QStringLiteral("-b"), localName,
+                QStringLiteral("--track"), remoteRef});
+}
+
+// ---- merge -------------------------------------------------------------------
+
+QStringList GitService::mergeArgs(const QString &ref, MergeStrategy strategy)
+{
+    QStringList args{QStringLiteral("merge")};
+    switch (strategy) {
+    case MergeStrategy::FastForwardOnly:  args << QStringLiteral("--ff-only"); break;
+    case MergeStrategy::NoFastForward:    args << QStringLiteral("--no-ff"); break;
+    case MergeStrategy::Squash:           args << QStringLiteral("--squash"); break;
+    case MergeStrategy::Default:          break;
+    }
+    args << ref;
+    return args;
+}
+
+GitService::Result GitService::merge(const QString &ref, MergeStrategy strategy) const
+{
+    return run(mergeArgs(ref, strategy));
+}
+
+QList<GitService::StatusEntry> GitService::unmergedFiles(bool *okOut, QString *errorOut) const
+{
+    QList<StatusEntry> unmerged;
+    bool ok = false;
+    QString error;
+    const QList<StatusEntry> entries = status(&ok, &error);
+    if (!ok) {
+        report(okOut, errorOut, false, error);
+        return unmerged;
+    }
+    report(okOut, errorOut, true, QString());
+    for (const StatusEntry &entry : entries) {
+        if (entry.conflicted())
+            unmerged.append(entry);
+    }
+    return unmerged;
+}
+
+bool GitService::mergeInProgress() const
+{
+    // MERGE_HEAD resolves only while a merge is in progress; -q --verify
+    // prints nothing and exits non-zero otherwise.
+    return run({QStringLiteral("rev-parse"), QStringLiteral("-q"), QStringLiteral("--verify"),
+                QStringLiteral("MERGE_HEAD")}).ok();
+}
+
+GitService::Result GitService::mergeAbort() const
+{
+    return run({QStringLiteral("merge"), QStringLiteral("--abort")});
+}
+
+// ---- rebase ------------------------------------------------------------------
+
+GitService::Result GitService::rebase(const QString &ontoRef) const
+{
+    return run({QStringLiteral("rebase"), ontoRef});
+}
+
+GitService::Result GitService::rebaseAbort() const
+{
+    return run({QStringLiteral("rebase"), QStringLiteral("--abort")});
+}
+
+bool GitService::rebaseInProgress() const
+{
+    // The state directories only exist while a rebase runs or is stopped.
+    const QString dir = gitDir();
+    if (dir.isEmpty())
+        return false;
+    return QFileInfo::exists(dir + QStringLiteral("/rebase-merge"))
+        || QFileInfo::exists(dir + QStringLiteral("/rebase-apply"));
+}
+
+QString GitService::gitDir() const
+{
+    const Result r = run({QStringLiteral("rev-parse"), QStringLiteral("--absolute-git-dir")});
+    return r.ok() ? r.stdOut.trimmed() : QString();
+}
+
+// ---- revert selected paths ----------------------------------------------------
+
+GitService::Result GitService::revertPaths(const QStringList &paths, const QString &sourceRev) const
+{
+    if (paths.isEmpty()) {
+        Result result;
+        result.started = true;
+        result.exitCode = 1;
+        result.stdErr = QStringLiteral("no paths selected");
+        return result;
+    }
+    QStringList args{QStringLiteral("restore"), QStringLiteral("--worktree"), QStringLiteral("--staged")};
+    if (!sourceRev.trimmed().isEmpty())
+        args << QStringLiteral("--source=%1").arg(sourceRev.trimmed());
+    args << QStringLiteral("--");
+    for (const QString &path : paths)
+        args << path;
+    return run(args);
+}
+
+// ---- cleanup (git clean) ------------------------------------------------------
+
+QList<GitService::CleanItem> GitService::cleanPreview(bool *okOut, QString *errorOut) const
+{
+    QList<CleanItem> items;
+    // -n: dry run, -d: recurse into untracked directories. Without -x only
+    // non-ignored untracked paths are listed; -X lists only ignored ones.
+    const Result untracked = run({QStringLiteral("clean"), QStringLiteral("-n"), QStringLiteral("-d")});
+    const Result ignored = run({QStringLiteral("clean"), QStringLiteral("-n"), QStringLiteral("-d"), QStringLiteral("-X")});
+    if (!untracked.ok() || !ignored.ok()) {
+        const Result &failed = !untracked.ok() ? untracked : ignored;
+        report(okOut, errorOut, false, failed.combinedError());
+        return items;
+    }
+
+    auto parse = [&items](const QString &output, CleanItem::Kind dirKind, CleanItem::Kind fileKind) {
+        const QStringList lines = output.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (QString line : lines) {
+            if (!line.startsWith(QLatin1String("Would remove ")))
+                continue;
+            line.remove(0, QString::fromLatin1("Would remove ").size());
+            if (line.isEmpty())
+                continue;
+            CleanItem item;
+            item.path = line;
+            item.kind = line.endsWith(QLatin1Char('/')) ? dirKind : fileKind;
+            items.append(item);
+        }
+    };
+    parse(untracked.stdOut, CleanItem::UntrackedDir, CleanItem::UntrackedFile);
+    parse(ignored.stdOut, CleanItem::IgnoredEntry, CleanItem::IgnoredEntry);
+    report(okOut, errorOut, true, QString());
+    return items;
+}
+
+GitService::Result GitService::clean(const QStringList &paths, bool includeIgnored) const
+{
+    if (paths.isEmpty()) {
+        Result result;
+        result.started = true;
+        result.exitCode = 1;
+        result.stdErr = QStringLiteral("no paths selected");
+        return result;
+    }
+    // -d recurses into untracked directories, -X restricts to ignored paths.
+    // The double -f matches the upstream Clean dialog: it also removes
+    // untracked directories that contain nested git repositories.
+    QStringList args{QStringLiteral("clean"), QStringLiteral("-f"), QStringLiteral("-f"),
+                     QStringLiteral("-d")};
+    if (includeIgnored)
+        args << QStringLiteral("-X");
+    args << QStringLiteral("--");
+    for (const QString &path : paths)
+        args << path;
+    return run(args);
+}
+
+// ---- conflict resolution -------------------------------------------------------
+
+QStringList GitService::mergetoolArgs(const QString &path)
+{
+    return {QStringLiteral("mergetool"), QStringLiteral("--no-prompt"), QStringLiteral("--"), path};
+}
+
+GitService::Result GitService::mergetoolSync(const QString &path) const
+{
+    // Long timeout: interactive merge tools can take a while; the dialog
+    // uses the async variant instead of blocking the UI.
+    return run(mergetoolArgs(path), 10 * DefaultTimeoutMs);
+}
+
+void GitService::mergetoolAsync(const QString &path)
+{
+    runAsync(mergetoolArgs(path));
+}
+
+// ---- tags -----------------------------------------------------------------------
+
+QList<GitService::TagInfo> GitService::tags(bool *okOut, QString *errorOut) const
+{
+    QList<TagInfo> result;
+    // objecttype is "tag" for annotated tags, "commit" for lightweight ones;
+    // *objectname dereferences to the commit for annotated tags. The subject
+    // is the last field so a tab inside it cannot corrupt the others.
+    const Result r = run({QStringLiteral("for-each-ref"),
+                           QStringLiteral("--sort=refname"), QStringLiteral("refs/tags"),
+                           QStringLiteral("--format=%(refname:short)%09%(objectname)%09%(objecttype)%09"
+                                          "%(*objectname)%09%(contents:subject)")});
+    if (!r.ok()) {
+        report(okOut, errorOut, false, r.combinedError());
+        return result;
+    }
+    for (const QStringList &fields : parseForEachRef(r)) {
+        if (fields.size() < 5)
+            continue;
+        TagInfo info;
+        info.name = fields.at(0);
+        info.sha = fields.at(1);
+        info.annotated = fields.at(2) == QLatin1String("tag");
+        info.target = info.annotated ? fields.at(3) : info.sha;
+        info.subject = tailJoined(fields, 4);
+        result.append(info);
+    }
+    report(okOut, errorOut, true, QString());
+    return result;
+}
+
+GitService::Result GitService::createTag(const QString &name, const QString &rev, const QString &message) const
+{
+    if (name.trimmed().isEmpty()) {
+        Result result;
+        result.started = true;
+        result.exitCode = 1;
+        result.stdErr = QStringLiteral("no tag name given");
+        return result;
+    }
+    QStringList args{QStringLiteral("tag")};
+    if (!message.trimmed().isEmpty())
+        args << QStringLiteral("-a") << QStringLiteral("-m") << message;
+    args << name.trimmed();
+    if (!rev.trimmed().isEmpty())
+        args << rev.trimmed();
+    return run(args);
+}
+
+GitService::Result GitService::deleteTag(const QString &name) const
+{
+    return run({QStringLiteral("tag"), QStringLiteral("-d"), name});
+}
+
+// ---- stash -------------------------------------------------------------------------
+
+QList<GitService::StashInfo> GitService::stashList(bool *okOut, QString *errorOut) const
+{
+    QList<StashInfo> result;
+    const Result r = run({QStringLiteral("stash"), QStringLiteral("list"),
+                           QStringLiteral("--format=%H%x09%s")});
+    if (!r.ok()) {
+        report(okOut, errorOut, false, r.combinedError());
+        return result;
+    }
+    const QStringList lines = r.stdOut.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    int index = 0;
+    for (const QString &line : lines) {
+        const int tab = line.indexOf(QLatin1Char('\t'));
+        if (tab <= 0)
+            continue;
+        StashInfo info;
+        info.index = index;
+        info.sha = line.left(tab);
+        info.subject = line.mid(tab + 1);
+        // Subjects read "On <branch>: msg" or "WIP on <branch>: <sha> msg".
+        for (const QString &prefix : {QStringLiteral("On "), QStringLiteral("WIP on ")}) {
+            if (info.subject.startsWith(prefix)) {
+                const int colon = info.subject.indexOf(QLatin1Char(':'));
+                if (colon > static_cast<int>(prefix.size())) {
+                    info.branch = info.subject.mid(prefix.size(), colon - prefix.size());
+                    break;
+                }
+            }
+        }
+        result.append(info);
+        ++index;
+    }
+    report(okOut, errorOut, true, QString());
+    return result;
+}
+
+namespace
+{
+
+QString stashRef(int index)
+{
+    return QStringLiteral("stash@{%1}").arg(index);
+}
+
+} // namespace
+
+GitService::Result GitService::stashSave(const QString &message, bool keepIndex, bool includeUntracked) const
+{
+    // `git stash push` with no local changes exits non-zero ("No local changes
+    // to save"); the message is surfaced by the callers.
+    QStringList args{QStringLiteral("stash"), QStringLiteral("push")};
+    if (keepIndex)
+        args << QStringLiteral("--keep-index");
+    if (includeUntracked)
+        args << QStringLiteral("--include-untracked");
+    if (!message.trimmed().isEmpty())
+        args << QStringLiteral("--message") << message;
+    return run(args);
+}
+
+GitService::Result GitService::stashApply(int index) const
+{
+    return run({QStringLiteral("stash"), QStringLiteral("apply"), stashRef(index)});
+}
+
+GitService::Result GitService::stashPop(int index) const
+{
+    return run({QStringLiteral("stash"), QStringLiteral("pop"), stashRef(index)});
+}
+
+GitService::Result GitService::stashDrop(int index) const
+{
+    return run({QStringLiteral("stash"), QStringLiteral("drop"), stashRef(index)});
+}
+
+// ---- rename (git mv) -----------------------------------------------------------------
+
+GitService::Result GitService::move(const QString &from, const QString &to) const
+{
+    if (from.trimmed().isEmpty() || to.trimmed().isEmpty()) {
+        Result result;
+        result.started = true;
+        result.exitCode = 1;
+        result.stdErr = QStringLiteral("source and target paths are required");
+        return result;
+    }
+    return run({QStringLiteral("mv"), from.trimmed(), to.trimmed()});
+}
+
+// ---- ignore ----------------------------------------------------------------------------
+
+GitService::Result GitService::ignore(const QString &pattern, IgnoreTarget target) const
+{
+    Result result;
+    result.started = true;
+    if (pattern.trimmed().isEmpty()) {
+        result.exitCode = 1;
+        result.stdErr = QStringLiteral("no ignore pattern given");
+        return result;
+    }
+    const QString top = toplevel();
+    if (top.isEmpty()) {
+        result.exitCode = 1;
+        result.stdErr = QStringLiteral("not inside a git working tree");
+        return result;
+    }
+
+    QString filePath;
+    if (target == IgnoreTarget::Repo) {
+        filePath = top + QStringLiteral("/.gitignore");
+    } else {
+        const QString dir = gitDir();
+        if (dir.isEmpty()) {
+            result.exitCode = 1;
+            result.stdErr = QStringLiteral("could not locate the git directory");
+            return result;
+        }
+        if (!QDir(dir).mkpath(QStringLiteral("info"))) {
+            result.exitCode = 1;
+            result.stdErr = QStringLiteral("could not create '%1/info'").arg(dir);
+            return result;
+        }
+        filePath = dir + QStringLiteral("/info/exclude");
+    }
+
+    QFile file(filePath);
+    if (!file.open(QIODevice::Append | QIODevice::Text)) {
+        result.exitCode = 1;
+        result.stdErr = QStringLiteral("could not open '%1' for writing").arg(filePath);
+        return result;
+    }
+    // Append the pattern on its own line; a missing newline is added first so
+    // existing lines never get merged.
+    if (file.size() > 0) {
+        const QByteArray tail = file.readAll().right(1);
+        if (tail != QByteArrayLiteral("\n"))
+            file.write("\n");
+    }
+    file.write(pattern.trimmed().toUtf8());
+    file.write("\n");
+    file.close();
+    result.exitCode = 0;
+    return result;
+}
+
+bool GitService::patternMatchesPath(const QString &pattern, const QString &path)
+{
+    if (pattern.trimmed().isEmpty() || path.trimmed().isEmpty())
+        return false;
+
+    QString p = pattern.trimmed();
+    QString candidate = path;
+    if (candidate.startsWith(QLatin1String("./")))
+        candidate.remove(0, 2);
+    while (candidate.endsWith(QLatin1Char('/')))
+        candidate.chop(1);
+
+    const bool anchored = p.startsWith(QLatin1Char('/'));
+    if (anchored)
+        p.remove(0, 1);
+    // A trailing slash restricts the pattern to directories; the preview only
+    // has to tell directories and files apart, so it is matched against the
+    // cleaned path either way.
+    while (p.endsWith(QLatin1Char('/')))
+        p.chop(1);
+    if (p.isEmpty())
+        return false;
+    // A slash inside the pattern anchors it at the repository root, like
+    // gitignore does (with or without the leading slash).
+    const bool innerSlash = p.contains(QLatin1Char('/'));
+
+    // Translate the gitignore glob into a regular expression: "**" spans
+    // directories, "*" stays inside one path component, "?" is one character.
+    QString expr;
+    for (int i = 0; i < p.size(); ++i) {
+        const QChar c = p.at(i);
+        if (c == QLatin1Char('*')) {
+            if (i + 1 < p.size() && p.at(i + 1) == QLatin1Char('*')) {
+                expr += QStringLiteral(".*");
+                ++i;
+            } else {
+                expr += QStringLiteral("[^/]*");
+            }
+        } else if (c == QLatin1Char('?')) {
+            expr += QStringLiteral("[^/]");
+        } else if (QStringLiteral("\\^$.|()[]{}+").contains(c)) {
+            expr += QLatin1Char('\\');
+            expr += c;
+        } else {
+            expr += c;
+        }
+    }
+
+    const QString head = (anchored || innerSlash) ? QString() : QStringLiteral("(^.*/)?");
+    const QRegularExpression re(QStringLiteral("^") + head + expr + QStringLiteral("$"),
+                                QRegularExpression::DotMatchesEverythingOption);
+    return re.match(candidate).hasMatch();
+}
+
+// ---- export (git archive) ------------------------------------------------------------------
+
+QString GitService::exportFileSuffix(ExportFormat format)
+{
+    switch (format) {
+    case ExportFormat::Tar: return QStringLiteral(".tar");
+    case ExportFormat::Zip: return QStringLiteral(".zip");
+    case ExportFormat::Dir: return QString();
+    }
+    return QString();
+}
+
+GitService::Result GitService::exportRevision(const QString &rev, ExportFormat format, const QString &targetPath) const
+{
+    // Validate the revision first so the error message is about the revision,
+    // not a half-written archive file.
+    const Result verify = run({QStringLiteral("rev-parse"), QStringLiteral("--verify"),
+                                QStringLiteral("%1^{commit}").arg(rev.trimmed().isEmpty()
+                                    ? QStringLiteral("HEAD") : rev.trimmed())});
+    if (!verify.ok()) {
+        Result result = verify;
+        result.stdErr = QStringLiteral("revision '%1' does not resolve to a commit: %2")
+                            .arg(rev, verify.combinedError());
+        return result;
+    }
+    const QString sha = verify.stdOut.trimmed();
+    const QString target = targetPath.trimmed();
+    if (target.isEmpty()) {
+        Result result;
+        result.started = true;
+        result.exitCode = 1;
+        result.stdErr = QStringLiteral("no export target given");
+        return result;
+    }
+
+    if (format == ExportFormat::Tar || format == ExportFormat::Zip) {
+        const QString parent = QFileInfo(target).absolutePath();
+        if (!QDir(parent).mkpath(QStringLiteral("."))) {
+            Result result;
+            result.started = true;
+            result.exitCode = 1;
+            result.stdErr = QStringLiteral("could not create directory '%1'").arg(parent);
+            return result;
+        }
+        return run({QStringLiteral("archive"), QStringLiteral("--format=%1").arg(format == ExportFormat::Zip
+                            ? QStringLiteral("zip") : QStringLiteral("tar")),
+                    QStringLiteral("--output=%1").arg(target), sha});
+    }
+
+    // Directory export: git archive writes a tar stream, `tar -x` unpacks it
+    // into the target directory. The archive lands inside the target as a
+    // temporary file and is removed afterwards.
+    if (!QDir(target).mkpath(QStringLiteral("."))) {
+        Result result;
+        result.started = true;
+        result.exitCode = 1;
+        result.stdErr = QStringLiteral("could not create directory '%1'").arg(target);
+        return result;
+    }
+    const QString tempArchive = target + QStringLiteral("/.tgit-export.tar");
+    const Result archive = run({QStringLiteral("archive"), QStringLiteral("--format=tar"),
+                                QStringLiteral("--output=%1").arg(tempArchive), sha});
+    if (!archive.ok()) {
+        QFile::remove(tempArchive);
+        return archive;
+    }
+    const Result extract = runProcess(QStringLiteral("tar"), m_workDir,
+                                      {QStringLiteral("-x"), QStringLiteral("-f"), tempArchive,
+                                       QStringLiteral("-C"), target}, DefaultTimeoutMs);
+    QFile::remove(tempArchive);
+    return extract;
 }

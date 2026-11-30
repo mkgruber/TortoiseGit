@@ -2,26 +2,54 @@ configure_file(version.h.in "${CMAKE_CURRENT_BINARY_DIR}/version.h" @ONLY)
 
 set(TGITAPP_SOURCES
     cli.cpp
+    commithistory.cpp
     gitservice.cpp
     models/StatusModel.cpp
     models/LogModel.cpp
     dialogs/AboutDialog.cpp
+    dialogs/CleanupDialog.cpp
+    dialogs/CloneDialog.cpp
     dialogs/CommitDialog.cpp
+    dialogs/ConflictListDialog.cpp
+    dialogs/ExportDialog.cpp
+    dialogs/IgnoreDialog.cpp
     dialogs/LogDialog.cpp
-    dialogs/SyncDialog.cpp
+    dialogs/MergeDialog.cpp
+    dialogs/RebaseDialog.cpp
+    dialogs/RenameDialog.cpp
+    dialogs/ResolveDialog.cpp
+    dialogs/RevertDialog.cpp
     dialogs/SettingsDialog.cpp
+    dialogs/StashManagerDialog.cpp
+    dialogs/SwitchDialog.cpp
+    dialogs/SyncDialog.cpp
+    dialogs/TagManagerDialog.cpp
 )
 
 set(TGITAPP_HEADERS
     cli.h
+    commithistory.h
     gitservice.h
     models/StatusModel.h
     models/LogModel.h
     dialogs/AboutDialog.h
+    dialogs/CleanupDialog.h
+    dialogs/CloneDialog.h
     dialogs/CommitDialog.h
+    dialogs/ConflictListDialog.h
+    dialogs/ExportDialog.h
+    dialogs/IgnoreDialog.h
     dialogs/LogDialog.h
-    dialogs/SyncDialog.h
+    dialogs/MergeDialog.h
+    dialogs/RebaseDialog.h
+    dialogs/RenameDialog.h
+    dialogs/ResolveDialog.h
+    dialogs/RevertDialog.h
     dialogs/SettingsDialog.h
+    dialogs/StashManagerDialog.h
+    dialogs/SwitchDialog.h
+    dialogs/SyncDialog.h
+    dialogs/TagManagerDialog.h
 )
 
 # All application logic (CLI, git access, models, dialogs) lives in a static
