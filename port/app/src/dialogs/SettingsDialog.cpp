@@ -1,6 +1,8 @@
 #include "dialogs/SettingsDialog.h"
 
+#include <QCheckBox>
 #include <QFormLayout>
+#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
@@ -61,8 +63,56 @@ SettingsDialog::SettingsDialog(GitService *git, QWidget *parent)
     advancedLayout->addLayout(filterRow);
     advancedLayout->addWidget(m_configTable);
 
+    // --- External tools tab: diff.tool / difftool.* / merge.tool / mergetool.*
+    // The <tool>.path / <tool>.cmd keys follow the configured tool name, like
+    // the upstream External Diff/Merge settings.
+    auto *toolsPage = new QWidget(this);
+    auto *toolsLayout = new QVBoxLayout(toolsPage);
+
+    auto *diffBox = new QGroupBox(tr("Diff tool"), toolsPage);
+    diffBox->setObjectName(QStringLiteral("diffBox"));
+    auto *diffForm = new QFormLayout(diffBox);
+    m_diffToolEdit = new QLineEdit(diffBox);
+    m_diffToolEdit->setObjectName(QStringLiteral("diffToolEdit"));
+    m_diffToolEdit->setPlaceholderText(tr("e.g. meld, vimdiff"));
+    diffForm->addRow(tr("diff.tool:"), m_diffToolEdit);
+    m_difftoolPathEdit = new QLineEdit(diffBox);
+    m_difftoolPathEdit->setObjectName(QStringLiteral("difftoolPathEdit"));
+    diffForm->addRow(tr("difftool.<tool>.path:"), m_difftoolPathEdit);
+    m_difftoolCmdEdit = new QLineEdit(diffBox);
+    m_difftoolCmdEdit->setObjectName(QStringLiteral("difftoolCmdEdit"));
+    m_difftoolCmdEdit->setPlaceholderText(tr("$LOCAL and $REMOTE are available"));
+    diffForm->addRow(tr("difftool.<tool>.cmd:"), m_difftoolCmdEdit);
+    toolsLayout->addWidget(diffBox);
+
+    auto *mergeBox = new QGroupBox(tr("Merge tool"), toolsPage);
+    mergeBox->setObjectName(QStringLiteral("mergeBox"));
+    auto *mergeForm = new QFormLayout(mergeBox);
+    m_mergeToolEdit = new QLineEdit(mergeBox);
+    m_mergeToolEdit->setObjectName(QStringLiteral("mergeToolEdit"));
+    m_mergeToolEdit->setPlaceholderText(tr("e.g. meld, vimdiff"));
+    mergeForm->addRow(tr("merge.tool:"), m_mergeToolEdit);
+    m_mergetoolPathEdit = new QLineEdit(mergeBox);
+    m_mergetoolPathEdit->setObjectName(QStringLiteral("mergetoolPathEdit"));
+    mergeForm->addRow(tr("mergetool.<tool>.path:"), m_mergetoolPathEdit);
+    m_mergetoolCmdEdit = new QLineEdit(mergeBox);
+    m_mergetoolCmdEdit->setObjectName(QStringLiteral("mergetoolCmdEdit"));
+    m_mergetoolCmdEdit->setPlaceholderText(tr("$BASE, $LOCAL, $REMOTE and $MERGED are available"));
+    mergeForm->addRow(tr("mergetool.<tool>.cmd:"), m_mergetoolCmdEdit);
+    m_keepBackupCheck = new QCheckBox(tr("Keep the .orig backup files (mergetool.keepBackup)"), mergeBox);
+    m_keepBackupCheck->setObjectName(QStringLiteral("keepBackupCheck"));
+    mergeForm->addRow(QString(), m_keepBackupCheck);
+    toolsLayout->addWidget(mergeBox);
+
+    auto *saveToolsButton = new QPushButton(tr("Save external tools"), toolsPage);
+    saveToolsButton->setObjectName(QStringLiteral("saveExternalToolsButton"));
+    toolsLayout->addWidget(saveToolsButton);
+    toolsLayout->addStretch(1);
+
     auto *tabs = new QTabWidget(this);
+    tabs->setObjectName(QStringLiteral("tabs"));
     tabs->addTab(generalPage, tr("General"));
+    tabs->addTab(toolsPage, tr("External tools"));
     tabs->addTab(advancedPage, tr("Advanced (git config)"));
 
     m_statusLabel = new QLabel(this);
@@ -75,6 +125,9 @@ SettingsDialog::SettingsDialog(GitService *git, QWidget *parent)
     connect(saveGeneralButton, &QPushButton::clicked, this, &SettingsDialog::onSaveGeneralClicked);
     connect(editConfigButton, &QPushButton::clicked, this, &SettingsDialog::onEditSelectedClicked);
     connect(m_searchEdit, &QLineEdit::textChanged, this, &SettingsDialog::onFilterChanged);
+    connect(saveToolsButton, &QPushButton::clicked, this, &SettingsDialog::saveExternalTools);
+    connect(m_diffToolEdit, &QLineEdit::textChanged, this, &SettingsDialog::onDiffToolChanged);
+    connect(m_mergeToolEdit, &QLineEdit::textChanged, this, &SettingsDialog::onMergeToolChanged);
 
     refresh();
 }
@@ -98,7 +151,123 @@ void SettingsDialog::refresh()
     }
     applyFilter(m_searchEdit->text());
 
+    refreshExternalTools();
+
     m_statusLabel->setText(ok ? QString() : tr("git config failed: %1").arg(error));
+}
+
+// ---- External tools tab -----------------------------------------------------
+
+void SettingsDialog::refreshToolFields(QLineEdit *toolEdit, QLineEdit *pathEdit,
+                                        QLineEdit *cmdEdit, const QString &toolKind)
+{
+    // toolKind is the config section ("difftool"/"mergetool"); the tool name
+    // itself lives in diff.tool / merge.tool, the per-tool keys in
+    // <toolKind>.<tool>.path / .cmd.
+    const QString selector = toolKind == QLatin1String("difftool")
+        ? QStringLiteral("diff.tool") : QStringLiteral("merge.tool");
+    const QString tool = m_git->configGet(selector);
+    toolEdit->setText(tool);
+    pathEdit->setEnabled(!tool.isEmpty());
+    cmdEdit->setEnabled(!tool.isEmpty());
+    if (tool.isEmpty()) {
+        pathEdit->clear();
+        cmdEdit->clear();
+        return;
+    }
+    const QString prefix = toolKind + QStringLiteral(".") + tool + QStringLiteral(".");
+    pathEdit->setText(m_git->configGet(prefix + QStringLiteral("path")));
+    cmdEdit->setText(m_git->configGet(prefix + QStringLiteral("cmd")));
+}
+
+void SettingsDialog::refreshExternalTools()
+{
+    // The tool selector keys are diff.tool / merge.tool; the per-tool keys
+    // live under difftool.* / mergetool.*.
+    refreshToolFields(m_diffToolEdit, m_difftoolPathEdit, m_difftoolCmdEdit,
+                      QStringLiteral("difftool"));
+    refreshToolFields(m_mergeToolEdit, m_mergetoolPathEdit, m_mergetoolCmdEdit,
+                      QStringLiteral("mergetool"));
+    // git's default for mergetool.keepBackup is true.
+    bool found = false;
+    const QString keepBackup = m_git->configGet(QStringLiteral("mergetool.keepBackup"), &found);
+    m_keepBackupCheck->setChecked(found ? keepBackup.compare(QLatin1String("false"), Qt::CaseInsensitive) != 0
+                                        : true);
+}
+
+void SettingsDialog::onDiffToolChanged(const QString &text)
+{
+    const bool hasTool = !text.trimmed().isEmpty();
+    m_difftoolPathEdit->setEnabled(hasTool);
+    m_difftoolCmdEdit->setEnabled(hasTool);
+}
+
+void SettingsDialog::onMergeToolChanged(const QString &text)
+{
+    const bool hasTool = !text.trimmed().isEmpty();
+    m_mergetoolPathEdit->setEnabled(hasTool);
+    m_mergetoolCmdEdit->setEnabled(hasTool);
+}
+
+void SettingsDialog::saveExternalTools()
+{
+    struct Field
+    {
+        QLineEdit *edit;
+        QString key;
+    };
+    QList<Field> fields;
+
+    const QString diffTool = m_diffToolEdit->text().trimmed().toLower();
+    const QString mergeTool = m_mergeToolEdit->text().trimmed().toLower();
+    fields.append({m_diffToolEdit, QStringLiteral("diff.tool")});
+    fields.append({m_mergeToolEdit, QStringLiteral("merge.tool")});
+    if (!diffTool.isEmpty()) {
+        fields.append({m_difftoolPathEdit, QStringLiteral("difftool.%1.path").arg(diffTool)});
+        fields.append({m_difftoolCmdEdit, QStringLiteral("difftool.%1.cmd").arg(diffTool)});
+    }
+    if (!mergeTool.isEmpty()) {
+        fields.append({m_mergetoolPathEdit, QStringLiteral("mergetool.%1.path").arg(mergeTool)});
+        fields.append({m_mergetoolCmdEdit, QStringLiteral("mergetool.%1.cmd").arg(mergeTool)});
+    }
+
+    QStringList problems;
+    for (const Field &field : fields) {
+        const QString value = field.edit->text().trimmed();
+        const GitService::Result r = value.isEmpty() ? m_git->configUnset(field.key)
+                                                     : m_git->configSet(field.key, value);
+        if (!r.ok()) {
+            problems << QStringLiteral("%1: %2").arg(field.key, r.combinedError());
+            continue;
+        }
+        // Validate with a git config round-trip: reading back must return
+        // the value we just wrote (or report it unset).
+        if (!value.isEmpty()) {
+            const QString readBack = m_git->configGet(field.key);
+            if (readBack != value)
+                problems << QStringLiteral("%1: read-back returned '%2'").arg(field.key, readBack);
+        } else {
+            bool found = false;
+            m_git->configGet(field.key, &found);
+            if (found)
+                problems << QStringLiteral("%1: still set after unset").arg(field.key);
+        }
+    }
+
+    const GitService::Result backup = m_git->configSet(
+        QStringLiteral("mergetool.keepBackup"),
+        m_keepBackupCheck->isChecked() ? QStringLiteral("true") : QStringLiteral("false"));
+    if (!backup.ok())
+        problems << backup.combinedError();
+
+    if (!problems.isEmpty()) {
+        QMessageBox::critical(this, tr("TortoiseGit"),
+                              tr("Could not save the external tool settings:\n%1")
+                                  .arg(problems.join(QLatin1Char('\n'))));
+        return;
+    }
+    refreshExternalTools();
+    m_statusLabel->setText(tr("External tool settings saved and validated via git config."));
 }
 
 void SettingsDialog::onSaveGeneralClicked()

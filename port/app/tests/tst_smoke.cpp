@@ -22,6 +22,8 @@ private slots:
     void headlessAboutExitsZero();
     void headlessOutsideWorktreeExitsOne();
     void headlessInsideWorktreeExitsTwo();
+    void headlessPhase2CommandInsideWorktreeExitsOne();
+    void headlessCloneExitsOne();
 
 private:
     struct ProcResult
@@ -68,6 +70,17 @@ void tst_Smoke::helpFlag()
     QVERIFY(result.stdOut.contains(QStringLiteral("/command:")));
     QVERIFY(result.stdOut.contains(QStringLiteral("--path")));
     QVERIFY(result.stdOut.contains(QStringLiteral("/path:")));
+
+    // the phase-2 command set is documented in the help text
+    for (const QString &command : {QStringLiteral("clone"), QStringLiteral("switch"),
+                                   QStringLiteral("merge"), QStringLiteral("rebase"),
+                                   QStringLiteral("revert"), QStringLiteral("cleanup"),
+                                   QStringLiteral("resolve"), QStringLiteral("tag"),
+                                   QStringLiteral("stash"), QStringLiteral("rename"),
+                                   QStringLiteral("ignore"), QStringLiteral("export")}) {
+        QVERIFY2(result.stdOut.contains(command),
+                 qPrintable(QStringLiteral("help must mention %1").arg(command)));
+    }
 
     // short form and TortoiseProc style work as well
     QCOMPARE(runApp({QStringLiteral("-h")}).exitCode, 0);
@@ -120,6 +133,44 @@ void tst_Smoke::headlessInsideWorktreeExitsTwo()
                                       QStringLiteral("--path"), repo, QStringLiteral("--headless")});
     QVERIFY2(result.started, "tortoisegit did not start");
     QCOMPARE(result.exitCode, 2); // display required for dialog commands
+    QVERIFY(result.stdErr.contains(QStringLiteral("--headless")));
+}
+
+void tst_Smoke::headlessPhase2CommandInsideWorktreeExitsOne()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QString repo = temp.filePath(QStringLiteral("repo"));
+    QVERIFY(QDir(repo).mkpath(repo));
+    QCOMPARE(QProcess::execute(QStringLiteral("git"), {QStringLiteral("-C"), repo, QStringLiteral("init"), QStringLiteral("-q")}), 0);
+
+    // ROADMAP-PHASE2.md section 5.1: phase-2 commands have no headless
+    // variant; they fail with exit 1 (phase-1 commands keep exit 2).
+    for (const QString &command : {QStringLiteral("switch"), QStringLiteral("merge"),
+                                   QStringLiteral("rebase"), QStringLiteral("revert"),
+                                   QStringLiteral("cleanup"), QStringLiteral("resolve"),
+                                   QStringLiteral("tag"), QStringLiteral("stash"),
+                                   QStringLiteral("rename"), QStringLiteral("ignore"),
+                                   QStringLiteral("export")}) {
+        const ProcResult result = runApp({QStringLiteral("--command"), command,
+                                          QStringLiteral("--path"), repo, QStringLiteral("--headless")});
+        QVERIFY2(result.started, qPrintable(QStringLiteral("%1 did not start").arg(command)));
+        QVERIFY2(result.exitCode == 1,
+                 qPrintable(QStringLiteral("%1 must exit 1 headless, got %2")
+                                .arg(command).arg(result.exitCode)));
+        QVERIFY2(result.stdErr.contains(QStringLiteral("--headless")),
+                 qPrintable(QStringLiteral("%1 must mention --headless").arg(command)));
+    }
+}
+
+void tst_Smoke::headlessCloneExitsOne()
+{
+    // clone needs no work tree; headless clone is not implemented either
+    const ProcResult result = runApp({QStringLiteral("--command"), QStringLiteral("clone"),
+                                      QStringLiteral("--url"), QStringLiteral("https://example.com/x"),
+                                      QStringLiteral("--headless")});
+    QVERIFY2(result.started, "tortoisegit did not start");
+    QCOMPARE(result.exitCode, 1);
     QVERIFY(result.stdErr.contains(QStringLiteral("--headless")));
 }
 

@@ -30,6 +30,18 @@ private slots:
     void optionValueMayNotLookLikeAnOption();
     void lastValueWins();
     void usageAndVersionText();
+
+    // phase 2 (ROADMAP-PHASE2.md section 5.1)
+    void newCommandsParse();
+    void cloneDoesNotRequirePath();
+    void newCommandsRequirePath();
+    void clonePrefillOptions();
+    void renamePrefillOptions();
+    void ignorePatternPrefill();
+    void prefillOptionsWindowsStyle();
+    void prefillOptionsAreHintsNotValidated();
+    void headlessAcceptedForNewCommands();
+    void unknownPrefillValueMissingIsUsageError();
 };
 
 void tst_Cli::noArgumentsDefaultsToAbout()
@@ -232,6 +244,141 @@ void tst_Cli::lastValueWins()
     QCOMPARE(parsed.path, QStringLiteral("/x"));
 }
 
+void tst_Cli::newCommandsParse()
+{
+    for (const QString &command : {QStringLiteral("clone"), QStringLiteral("switch"),
+                                   QStringLiteral("merge"), QStringLiteral("rebase"),
+                                   QStringLiteral("revert"), QStringLiteral("cleanup"),
+                                   QStringLiteral("resolve"), QStringLiteral("tag"),
+                                   QStringLiteral("stash"), QStringLiteral("rename"),
+                                   QStringLiteral("ignore"), QStringLiteral("export")}) {
+        const Cli::ParsedCommandLine parsed = Cli::parse(
+            {QStringLiteral("--command"), command, QStringLiteral("--path"), QStringLiteral("/repo")});
+        QCOMPARE(parsed.command, command);
+        QVERIFY2(parsed.errors.isEmpty(),
+                 qPrintable(QStringLiteral("command %1 should parse").arg(command)));
+    }
+}
+
+void tst_Cli::cloneDoesNotRequirePath()
+{
+    const Cli::ParsedCommandLine posix = Cli::parse({QStringLiteral("--command"), QStringLiteral("clone")});
+    QVERIFY(posix.errors.isEmpty());
+    QCOMPARE(posix.command, QStringLiteral("clone"));
+    QVERIFY(posix.path.isEmpty());
+
+    const Cli::ParsedCommandLine windows = Cli::parse({QStringLiteral("/command:clone")});
+    QVERIFY(windows.errors.isEmpty());
+}
+
+void tst_Cli::newCommandsRequirePath()
+{
+    for (const QString &command : {QStringLiteral("switch"), QStringLiteral("merge"),
+                                   QStringLiteral("rebase"), QStringLiteral("revert"),
+                                   QStringLiteral("cleanup"), QStringLiteral("resolve"),
+                                   QStringLiteral("tag"), QStringLiteral("stash"),
+                                   QStringLiteral("rename"), QStringLiteral("ignore"),
+                                   QStringLiteral("export")}) {
+        const Cli::ParsedCommandLine posix = Cli::parse({QStringLiteral("--command"), command});
+        QVERIFY2(!posix.errors.isEmpty(),
+                 qPrintable(QStringLiteral("POSIX style must require a path for %1").arg(command)));
+        const Cli::ParsedCommandLine windows = Cli::parse({QStringLiteral("/command:") + command});
+        QVERIFY2(!windows.errors.isEmpty(),
+                 qPrintable(QStringLiteral("Windows style must require a path for %1").arg(command)));
+    }
+}
+
+void tst_Cli::clonePrefillOptions()
+{
+    const Cli::ParsedCommandLine parsed = Cli::parse(
+        {QStringLiteral("--command"), QStringLiteral("clone"),
+         QStringLiteral("--url"), QStringLiteral("https://example.com/repo.git"),
+         QStringLiteral("--path"), QStringLiteral("/home/user/repo")});
+    QCOMPARE(parsed.command, QStringLiteral("clone"));
+    QCOMPARE(parsed.url, QStringLiteral("https://example.com/repo.git"));
+    QCOMPARE(parsed.path, QStringLiteral("/home/user/repo"));
+    QVERIFY(parsed.errors.isEmpty());
+
+    const Cli::ParsedCommandLine equals = Cli::parse(
+        {QStringLiteral("--command=clone"), QStringLiteral("--url=https://example.com/x")});
+    QCOMPARE(equals.url, QStringLiteral("https://example.com/x"));
+    QVERIFY(equals.errors.isEmpty());
+}
+
+void tst_Cli::renamePrefillOptions()
+{
+    const Cli::ParsedCommandLine parsed = Cli::parse(
+        {QStringLiteral("--command"), QStringLiteral("rename"),
+         QStringLiteral("--path"), QStringLiteral("/repo"),
+         QStringLiteral("--from"), QStringLiteral("old.txt"),
+         QStringLiteral("--to"), QStringLiteral("new.txt")});
+    QCOMPARE(parsed.command, QStringLiteral("rename"));
+    QCOMPARE(parsed.from, QStringLiteral("old.txt"));
+    QCOMPARE(parsed.to, QStringLiteral("new.txt"));
+    QVERIFY(parsed.errors.isEmpty());
+}
+
+void tst_Cli::ignorePatternPrefill()
+{
+    const Cli::ParsedCommandLine parsed = Cli::parse(
+        {QStringLiteral("--command"), QStringLiteral("ignore"),
+         QStringLiteral("--path"), QStringLiteral("/repo"),
+         QStringLiteral("--pattern"), QStringLiteral("*.o")});
+    QCOMPARE(parsed.command, QStringLiteral("ignore"));
+    QCOMPARE(parsed.pattern, QStringLiteral("*.o"));
+    QVERIFY(parsed.errors.isEmpty());
+}
+
+void tst_Cli::prefillOptionsWindowsStyle()
+{
+    const Cli::ParsedCommandLine parsed = Cli::parse(
+        {QStringLiteral("/command:clone"), QStringLiteral("/url:https://example.com/x"),
+         QStringLiteral("/path:D:\\repos\\clone")});
+    QCOMPARE(parsed.command, QStringLiteral("clone"));
+    QCOMPARE(parsed.url, QStringLiteral("https://example.com/x"));
+    QCOMPARE(parsed.path, QStringLiteral("D:\\repos\\clone")); // only the first colon splits
+    QVERIFY(parsed.errors.isEmpty());
+
+    const Cli::ParsedCommandLine rename = Cli::parse(
+        {QStringLiteral("/command:rename"), QStringLiteral("/path:/repo"),
+         QStringLiteral("/from:old.txt"), QStringLiteral("/to:sub/new.txt")});
+    QCOMPARE(rename.from, QStringLiteral("old.txt"));
+    QCOMPARE(rename.to, QStringLiteral("sub/new.txt"));
+
+    const Cli::ParsedCommandLine ignore = Cli::parse(
+        {QStringLiteral("/command:ignore"), QStringLiteral("/path:/repo"), QStringLiteral("/pattern:*.log")});
+    QCOMPARE(ignore.pattern, QStringLiteral("*.log"));
+}
+
+void tst_Cli::prefillOptionsAreHintsNotValidated()
+{
+    // A prefill option without its command is accepted: the options are
+    // hints, the parser does not bind them to specific commands.
+    const Cli::ParsedCommandLine parsed = Cli::parse(
+        {QStringLiteral("--command"), QStringLiteral("commit"),
+         QStringLiteral("--path"), QStringLiteral("/repo"),
+         QStringLiteral("--pattern"), QStringLiteral("*.o")});
+    QCOMPARE(parsed.pattern, QStringLiteral("*.o"));
+    QVERIFY(parsed.errors.isEmpty());
+}
+
+void tst_Cli::headlessAcceptedForNewCommands()
+{
+    const Cli::ParsedCommandLine parsed = Cli::parse(
+        {QStringLiteral("--command"), QStringLiteral("merge"),
+         QStringLiteral("--path"), QStringLiteral("/repo"), QStringLiteral("--headless")});
+    QVERIFY(parsed.headless);
+    QVERIFY(parsed.errors.isEmpty());
+}
+
+void tst_Cli::unknownPrefillValueMissingIsUsageError()
+{
+    QVERIFY(!Cli::parse({QStringLiteral("--url")}).errors.isEmpty());
+    QVERIFY(!Cli::parse({QStringLiteral("--from")}).errors.isEmpty());
+    QVERIFY(!Cli::parse({QStringLiteral("--to")}).errors.isEmpty());
+    QVERIFY(!Cli::parse({QStringLiteral("--pattern")}).errors.isEmpty());
+}
+
 void tst_Cli::usageAndVersionText()
 {
     const QString usage = Cli::usageText();
@@ -241,6 +388,19 @@ void tst_Cli::usageAndVersionText()
     QVERIFY(usage.contains(QStringLiteral("/path:")));
     QVERIFY(usage.contains(QStringLiteral("commit")));
     QVERIFY(usage.contains(QStringLiteral("exit")));
+    // phase-2 commands and prefill options are documented
+    for (const QString &command : {QStringLiteral("clone"), QStringLiteral("switch"),
+                                   QStringLiteral("merge"), QStringLiteral("rebase"),
+                                   QStringLiteral("revert"), QStringLiteral("cleanup"),
+                                   QStringLiteral("resolve"), QStringLiteral("tag"),
+                                   QStringLiteral("stash"), QStringLiteral("rename"),
+                                   QStringLiteral("ignore"), QStringLiteral("export")}) {
+        QVERIFY2(usage.contains(command), qPrintable(QStringLiteral("usage must mention %1").arg(command)));
+    }
+    QVERIFY(usage.contains(QStringLiteral("--url")));
+    QVERIFY(usage.contains(QStringLiteral("--from")));
+    QVERIFY(usage.contains(QStringLiteral("--to")));
+    QVERIFY(usage.contains(QStringLiteral("--pattern")));
 
     const QString version = Cli::versionText();
     QVERIFY(version.contains(QStringLiteral("tortoisegit")));

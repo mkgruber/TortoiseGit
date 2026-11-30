@@ -6,20 +6,22 @@
 #include <QHeaderView>
 #include <QItemSelectionModel>
 #include <QLabel>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QSettings>
 #include <QSplitter>
 #include <QTableView>
 #include <QVBoxLayout>
 
 #include "gitservice.h"
+#include "commithistory.h"
+#include "dialogs/IgnoreDialog.h"
 #include "models/StatusModel.h"
 
 namespace
 {
-constexpr int RecentMessageCount = 15;
+constexpr int RecentMessageCount = CommitHistory::MaxEntries;
 }
 
 CommitDialog::CommitDialog(GitService *git, QWidget *parent)
@@ -39,6 +41,7 @@ CommitDialog::CommitDialog(GitService *git, QWidget *parent)
     m_fileTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_fileTable->horizontalHeader()->setStretchLastSection(true);
     m_fileTable->verticalHeader()->hide();
+    m_fileTable->setContextMenuPolicy(Qt::CustomContextMenu);
 
     m_diffView = new QPlainTextEdit(this);
     m_diffView->setObjectName(QStringLiteral("diffView"));
@@ -103,6 +106,7 @@ CommitDialog::CommitDialog(GitService *git, QWidget *parent)
         m_commitButton->setEnabled(!m_messageEdit->toPlainText().trimmed().isEmpty());
     });
     connect(m_fileTable->selectionModel(), &QItemSelectionModel::selectionChanged, this, &CommitDialog::updateDiff);
+    connect(m_fileTable, &QTableView::customContextMenuRequested, this, &CommitDialog::onFileContextMenu);
     connect(closeButton, &QPushButton::clicked, this, &QDialog::reject);
 
     loadRecentMessages();
@@ -212,8 +216,7 @@ void CommitDialog::onRecentMessageChosen(int index)
 
 void CommitDialog::loadRecentMessages()
 {
-    QSettings settings(QStringLiteral("TortoiseGit"), QStringLiteral("tortoisegit"));
-    const QStringList history = settings.value(QStringLiteral("commit/history")).toStringList();
+    const QStringList history = CommitHistory::load();
     m_recentCombo->blockSignals(true);
     m_recentCombo->clear();
     m_recentCombo->addItems(history);
@@ -224,12 +227,77 @@ void CommitDialog::loadRecentMessages()
 
 void CommitDialog::appendRecentMessage(const QString &message)
 {
-    QSettings settings(QStringLiteral("TortoiseGit"), QStringLiteral("tortoisegit"));
-    QStringList history = settings.value(QStringLiteral("commit/history")).toStringList();
-    history.removeAll(message);
-    history.prepend(message);
-    while (history.size() > RecentMessageCount)
-        history.removeLast();
-    settings.setValue(QStringLiteral("commit/history"), history);
+    CommitHistory::append(message);
     loadRecentMessages();
+}
+
+GitService::StatusEntry CommitDialog::selectedEntry() const
+{
+    const QModelIndex index = m_fileTable->currentIndex();
+    if (!index.isValid() || !m_model)
+        return GitService::StatusEntry();
+    return m_model->entry(index.row());
+}
+
+void CommitDialog::onFileContextMenu(const QPoint &pos)
+{
+    const QModelIndex index = m_fileTable->indexAt(pos);
+    if (!index.isValid())
+        return;
+    m_fileTable->setCurrentIndex(index);
+    const GitService::StatusEntry entry = selectedEntry();
+
+    QMenu menu(this);
+    menu.addAction(tr("Ignore '%1'").arg(entry.path), this, &CommitDialog::onIgnoreSelectedFile);
+    menu.addAction(tr("Ignore '%1' locally (.git/info/exclude)").arg(entry.path),
+                   this, &CommitDialog::onIgnoreSelectedLocally);
+    menu.addAction(tr("Ignore files with this extension..."), this, &CommitDialog::onIgnoreByExtension);
+    menu.exec(m_fileTable->viewport()->mapToGlobal(pos));
+}
+
+void CommitDialog::runIgnore(const QString &pattern, bool localOnly)
+{
+    if (pattern.trimmed().isEmpty())
+        return;
+    const GitService::Result r = m_git->ignore(pattern, localOnly
+        ? GitService::IgnoreTarget::LocalOnly : GitService::IgnoreTarget::Repo);
+    if (!r.ok()) {
+        QMessageBox::critical(this, tr("Ignore failed"), r.combinedError());
+        return;
+    }
+    refreshStatus();
+    m_statusLabel->setText(tr("Added '%1' to %2.").arg(pattern.trimmed(),
+        localOnly ? QStringLiteral(".git/info/exclude") : QStringLiteral(".gitignore")));
+}
+
+void CommitDialog::onIgnoreSelectedFile()
+{
+    const QString path = selectedEntry().path;
+    if (path.isEmpty())
+        return;
+    runIgnore(IgnoreDialog::patternForPath(path, false), false);
+}
+
+void CommitDialog::onIgnoreSelectedLocally()
+{
+    const QString path = selectedEntry().path;
+    if (path.isEmpty())
+        return;
+    runIgnore(IgnoreDialog::patternForPath(path, false), true);
+}
+
+void CommitDialog::onIgnoreByExtension()
+{
+    const QString path = selectedEntry().path;
+    if (path.isEmpty())
+        return;
+    const QString pattern = IgnoreDialog::patternForPath(path, true);
+    if (pattern.isEmpty()) {
+        QMessageBox::information(this, tr("TortoiseGit"),
+                                 tr("'%1' has no file extension to ignore.").arg(path));
+        return;
+    }
+    IgnoreDialog dialog(m_git, pattern, this);
+    dialog.exec();
+    refreshStatus();
 }
