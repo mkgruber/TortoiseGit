@@ -67,6 +67,12 @@ With `trustExitCode=true`, git checks the exit code: 0 marks the conflict
 resolved, 1 keeps it unresolved (the §C1 exit-code table above is exactly
 that protocol).
 
+> **Caution:** saving is permitted even while conflict markers remain in
+> the text — and with `trustExitCode=true`, git then treats the conflict
+> as resolved and stages the file *with the markers still in it*. Resolve
+> or remove every conflict block (the status bar counts them) before
+> saving, or re-run `git mergetool` afterwards.
+
 ### Additive test hook (documented deviation)
 
 `tortoisemerge --selftest [...]` (precedent: the port/udiff and
@@ -112,10 +118,11 @@ parsing.
   close-with-unsaved-changes guard (Save / Discard / Cancel).
 - **Line endings & encoding**: pane content is LF-normalized; the output
   is written with the dominant line-ending style of the merge result
-  (LF or CRLF, so CRLF files round-trip byte-identically). Input is
-  decoded UTF-8 when all three files are valid UTF-8, else Latin-1
-  (1:1 byte-preserving) and saved back the same way. Lone `\r` bytes are
-  preserved as ordinary content.
+  (LF or CRLF, so CRLF files round-trip byte-identically via the
+  session's EolStyle). Input is decoded UTF-8 when all three files are
+  valid UTF-8, else Latin-1 (1:1 byte-preserving) and saved back the same
+  way. Lone CR bytes cannot be represented in the Qt text editor and are
+  dropped on save.
 
 ## Layout
 

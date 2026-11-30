@@ -15,8 +15,9 @@
 //   * written atomically (QSaveFile: no truncated result on failure)
 //   * UTF-8 or Latin-1 per the session flag
 //   * LF or CRLF per the session's EolStyle: the editor content is
-//     LF-normalized, CRLF is re-applied on write; lone '\r' characters
-//     are preserved as ordinary content bytes.
+//     LF-normalized, CRLF is re-applied on write (CRLF files round-trip
+//     byte-identically that way); lone '\r' bytes cannot be represented
+//     in the Qt text editor and are dropped on save.
 
 #include <QByteArray>
 #include <QString>
@@ -47,8 +48,9 @@ FileContent readFile(const QString &path);
 bool writeFile(const QString &path, const QString &normalizedText, EolStyle eol,
                bool utf8, QString *error);
 
-/// CR/LF pairs collapsed to LF (lone '\r' kept) — normalization used for
-/// editor pane content.
+/// CR/LF pairs collapsed to LF — normalization used for editor pane
+/// content. (The write path applies the session EolStyle; see the writing
+/// rules above for how CR bytes are handled end to end.)
 QString normalizeEol(const QString &text);
 
 } // namespace merge
