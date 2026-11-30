@@ -48,6 +48,16 @@ struct HermeticEnv
 		::unsetenv("XDG_CONFIG_HOME");
 		::unsetenv("XDG_CONFIG_DIRS");
 
+		// the phase-2 submodule/clone fixtures clone submodules from
+		// local paths; git >= 2.38.3 refuses the file transport for
+		// submodules unless it is explicitly allowed. This global config
+		// exists only inside the hermetic test HOME — production code
+		// never sets it.
+		{
+			std::ofstream global_config{home / ".gitconfig", std::ios::binary};
+			global_config << "[protocol \"file\"]\n\tdisable = false\n\tallow = always\n";
+		}
+
 		// libgit2 1.9 requires git_libgit2_init() before ANY library call
 		// (the fixtures below use libgit2 directly, e.g. git_repository_init)
 		git_libgit2_init();

@@ -10,16 +10,27 @@
 // Exit codes: 0 success, 1 git/runtime error, 2 usage error.
 
 #include "tgitcore/branch.hpp"
+#include "tgitcore/cleanup.hpp"
+#include "tgitcore/clone.hpp"
 #include "tgitcore/commit.hpp"
 #include "tgitcore/config.hpp"
 #include "tgitcore/diff.hpp"
 #include "tgitcore/error.hpp"
+#include "tgitcore/export.hpp"
+#include "tgitcore/ignore.hpp"
 #include "tgitcore/log.hpp"
+#include "tgitcore/mergestate.hpp"
+#include "tgitcore/mv.hpp"
 #include "tgitcore/process.hpp"
+#include "tgitcore/reflog.hpp"
+#include "tgitcore/refs.hpp"
 #include "tgitcore/repo.hpp"
 #include "tgitcore/status.hpp"
 #include "tgitcore/stash.hpp"
+#include "tgitcore/submodule.hpp"
 #include "tgitcore/sync.hpp"
+#include "tgitcore/tag.hpp"
+#include "tgitcore/worktree.hpp"
 
 #include "json.hpp"
 
@@ -71,6 +82,22 @@ int usage(std::ostream& out = std::cout)
 	    << "  remote                   list configured remotes\n"
 	    << "  fetch|pull|push [remote [refspec...]]\n"
 	    << "                           network operations via the git CLI\n"
+	    << "  tag [list] | tag create <name> [-m <message>] [target] | tag delete <name>... | tag verify <name>\n"
+	    << "                           tag management (annotated with -m, else lightweight)\n"
+	    << "  reflog [ref] [-n N]     reflog of HEAD or a ref, newest first\n"
+	    << "  ref list                list all refs with kind and peeled targets\n"
+	    << "  mv <from> <to> [--force] move/rename (git mv; untracked paths move on the filesystem)\n"
+	    << "  ignore add <pattern> [--exclude] | ignore list [--exclude] | ignore remove <pattern> [--exclude] | ignore check <path>...\n"
+	    << "                           ignore patterns (.gitignore, or .git/info/exclude with --exclude)\n"
+	    << "  export [--format dir|tar|zip] --output <path> [rev]\n"
+	    << "                           export a revision (git archive)\n"
+	    << "  clone <url> <path> [--recursive] [--branch b] [--depth n]\n"
+	    << "                           clone a repository\n"
+	    << "  conflicts                in-progress operation state and conflict list\n"
+	    << "  cleanup [-n|-f] [-d] [-x]  remove untracked files (dry-run by default)\n"
+	    << "  submodule list|status [--recursive] | summary | update [--init] [--recursive] | init [path]\n"
+	    << "                           submodule basics\n"
+	    << "  worktree list            list the main and linked worktrees\n"
 	    << "  version                  print the version\n"
 	    << "\n"
 	    << "Options:\n"
@@ -888,6 +915,937 @@ int cmd_sync(const std::string& action, const std::vector<std::string>& args, bo
 	return proc.value().exit_code == 0 ? 0 : 1;
 }
 
+// ---------------------------------------------------------------------------
+// tag / reflog / ref / mv / ignore / export / clone / conflicts / cleanup /
+// submodule / worktree  (phase 2 additions)
+
+const char* ref_kind_name(RefKind kind)
+{
+	switch (kind)
+	{
+		case RefKind::Branch:
+			return "branch";
+		case RefKind::Remote:
+			return "remote";
+		case RefKind::Tag:
+			return "tag";
+		case RefKind::Other:
+			break;
+	}
+	return "other";
+}
+
+const char* operation_name(RepoOperation operation)
+{
+	switch (operation)
+	{
+		case RepoOperation::None:
+			return "none";
+		case RepoOperation::Merge:
+			return "merge";
+		case RepoOperation::Rebase:
+			return "rebase";
+		case RepoOperation::RebaseApply:
+			return "rebase-apply";
+		case RepoOperation::CherryPick:
+			return "cherry-pick";
+		case RepoOperation::Revert:
+			return "revert";
+		case RepoOperation::Bisect:
+			return "bisect";
+	}
+	return "none";
+}
+
+const char* export_format_name(ExportFormat format)
+{
+	switch (format)
+	{
+		case ExportFormat::Tar:
+			return "tar";
+		case ExportFormat::Zip:
+			return "zip";
+		case ExportFormat::Directory:
+			break;
+	}
+	return "dir";
+}
+
+int cmd_tag(const std::vector<std::string>& args, bool porcelain)
+{
+	std::vector<std::string> positional;
+	std::string message;
+	for (std::size_t i = 0; i < args.size(); ++i)
+	{
+		const std::string& arg = args[i];
+		if (arg == "--porcelain" || arg == "-h" || arg == "--help")
+			continue;
+		if ((arg == "-m" || arg == "--message") && i + 1 < args.size())
+		{
+			message = args[++i];
+			continue;
+		}
+		if (arg.rfind("--message=", 0) == 0)
+		{
+			message = arg.substr(10);
+			continue;
+		}
+		if (!arg.empty() && arg[0] == '-')
+			return fail_usage("tag: unknown option '" + arg + "'");
+		positional.push_back(arg);
+	}
+
+	std::string action = "list";
+	if (!positional.empty() && (positional[0] == "list" || positional[0] == "create" || positional[0] == "delete" || positional[0] == "verify"))
+	{
+		action = positional[0];
+		positional.erase(positional.begin());
+	}
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+
+	if (action == "list")
+	{
+		if (!positional.empty())
+			return fail_usage("tag list: unexpected argument '" + positional[0] + "'");
+		Result<std::vector<TagEntry>> tags = list_tags(repository.value());
+		if (!tags)
+			return fail(tags.error());
+		if (porcelain)
+		{
+			cli::JsonArray array{std::cout};
+			for (const TagEntry& tag : tags.value())
+			{
+				cli::JsonObject object;
+				object.add("name", tag.name);
+				object.add("target", tag.target);
+				object.add("peeled", tag.peeled);
+				object.add_bool("annotated", tag.annotated);
+				if (!tag.message.empty())
+					object.add("message", tag.message);
+				if (!tag.tagger.empty())
+				{
+					object.add("tagger", tag.tagger);
+					object.add("taggerEmail", tag.tagger_email);
+				}
+				object.add_int("date", tag.date);
+				array.add(object);
+			}
+			return 0;
+		}
+		for (const TagEntry& tag : tags.value())
+		{
+			std::cout << tag.name << "\t" << tag.target;
+			if (tag.annotated)
+				std::cout << "\tannotated" << (tag.message.empty() ? "" : " (" + tag.message + ")");
+			if (!tag.peeled.empty() && tag.peeled != tag.target)
+				std::cout << "\t-> " << tag.peeled;
+			std::cout << "\n";
+		}
+		return 0;
+	}
+
+	if (action == "create")
+	{
+		if (positional.empty())
+			return fail_usage("tag create: tag name required");
+		if (positional.size() > 2)
+			return fail_usage("tag create: expected <name> [target]");
+		const std::string target = positional.size() == 2 ? positional[1] : "";
+		Result<std::string> created = create_tag(repository.value(), positional[0], message, target);
+		if (!created)
+			return fail(created.error());
+		if (porcelain)
+		{
+			cli::JsonObject object;
+			object.add("name", created.value());
+			object.add_bool("annotated", !message.empty());
+			std::cout << object.str() << "\n";
+			return 0;
+		}
+		std::cout << (message.empty() ? "Created lightweight tag " : "Created annotated tag ") << created.value() << "\n";
+		return 0;
+	}
+
+	if (action == "delete")
+	{
+		if (positional.empty())
+			return fail_usage("tag delete: tag name required");
+		for (const std::string& tag_name : positional)
+		{
+			Result<void> removed = delete_tag(repository.value(), tag_name);
+			if (!removed)
+				return fail(removed.error());
+			if (porcelain)
+			{
+				cli::JsonObject object;
+				object.add("deleted", tag_name);
+				std::cout << object.str() << "\n";
+			}
+			else
+			{
+				std::cout << "Deleted tag " << tag_name << "\n";
+			}
+		}
+		return 0;
+	}
+
+	// verify
+	if (positional.empty())
+		return fail_usage("tag verify: tag name required");
+	if (positional.size() > 1)
+		return fail_usage("tag verify: expected one tag");
+	Result<ProcessResult> verified = verify_tag(repository.value(), positional[0]);
+	if (!verified)
+		return fail(verified.error());
+	if (porcelain)
+	{
+		cli::JsonObject object;
+		object.add("tag", positional[0]);
+		object.add_bool("verified", verified.value().exit_code == 0);
+		object.add("output", verified.value().out + verified.value().err);
+		std::cout << object.str() << "\n";
+	}
+	else
+	{
+		std::cout << verified.value().out;
+		std::cerr << verified.value().err;
+		if (verified.value().exit_code == 0)
+			std::cout << "Tag " << positional[0] << " verified\n";
+	}
+	return verified.value().exit_code == 0 ? 0 : 1;
+}
+
+int cmd_reflog(const std::vector<std::string>& args, bool porcelain)
+{
+	std::string ref = "HEAD";
+	bool have_ref = false;
+	int max_entries = -1;
+	for (std::size_t i = 0; i < args.size(); ++i)
+	{
+		const std::string& arg = args[i];
+		if (arg == "--porcelain")
+			continue;
+		if ((arg == "-n" || arg == "--max-count") && i + 1 < args.size())
+		{
+			max_entries = std::atoi(args[++i].c_str());
+			continue;
+		}
+		if (arg.rfind("--max-count=", 0) == 0)
+		{
+			max_entries = std::atoi(arg.substr(12).c_str());
+			continue;
+		}
+		if (!arg.empty() && arg[0] == '-')
+			return fail_usage("reflog: unknown option '" + arg + "'");
+		if (!have_ref)
+		{
+			ref = arg;
+			have_ref = true;
+		}
+		else
+		{
+			return fail_usage("reflog: too many arguments");
+		}
+	}
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+
+	Result<std::vector<ReflogEntry>> entries = reflog(repository.value(), ref, max_entries);
+	if (!entries)
+		return fail(entries.error());
+
+	if (porcelain)
+	{
+		cli::JsonArray array{std::cout};
+		int index = 0;
+		for (const ReflogEntry& entry : entries.value())
+		{
+			cli::JsonObject object;
+			object.add("ref", entry.ref);
+			object.add_int("index", index++);
+			object.add("hash", entry.new_hash);
+			if (!entry.old_hash.empty())
+				object.add("oldHash", entry.old_hash);
+			object.add("action", entry.action);
+			object.add("summary", entry.summary);
+			object.add("committer", entry.committer);
+			object.add("committerEmail", entry.committer_email);
+			object.add_int("date", entry.date);
+			array.add(object);
+		}
+		return 0;
+	}
+
+	int index = 0;
+	for (const ReflogEntry& entry : entries.value())
+	{
+		std::cout << entry.new_hash << " " << entry.ref << "@{" << index++ << "}: ";
+		if (!entry.action.empty())
+			std::cout << entry.action << ": ";
+		std::cout << entry.summary << "\n";
+	}
+	return 0;
+}
+
+int cmd_ref(const std::vector<std::string>& args, bool porcelain)
+{
+	std::vector<std::string> positional;
+	for (const std::string& arg : args)
+	{
+		if (arg == "--porcelain" || arg == "-h" || arg == "--help")
+			continue;
+		if (!arg.empty() && arg[0] == '-')
+			return fail_usage("ref: unknown option '" + arg + "'");
+		positional.push_back(arg);
+	}
+	if (!positional.empty())
+	{
+		if (positional[0] != "list")
+			return fail_usage("ref: unknown action '" + positional[0] + "' (expected list)");
+		positional.erase(positional.begin());
+	}
+	if (!positional.empty())
+		return fail_usage("ref list: unexpected argument '" + positional[0] + "'");
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+
+	Result<std::vector<RefEntry>> refs = list_refs(repository.value(), true);
+	if (!refs)
+		return fail(refs.error());
+
+	if (porcelain)
+	{
+		cli::JsonArray array{std::cout};
+		for (const RefEntry& entry : refs.value())
+		{
+			cli::JsonObject object;
+			object.add("name", entry.name);
+			object.add("shorthand", entry.shorthand);
+			object.add("kind", ref_kind_name(entry.kind));
+			object.add("target", entry.target);
+			if (!entry.symbolic_target.empty())
+				object.add("symbolicTarget", entry.symbolic_target);
+			if (!entry.peeled.empty())
+				object.add("peeled", entry.peeled);
+			object.add_bool("isHead", entry.is_head);
+			array.add(object);
+		}
+		return 0;
+	}
+	for (const RefEntry& entry : refs.value())
+	{
+		std::cout << ref_kind_name(entry.kind) << "\t" << entry.name;
+		if (!entry.target.empty())
+			std::cout << "\t" << entry.target;
+		if (!entry.symbolic_target.empty())
+			std::cout << "\t-> " << entry.symbolic_target;
+		if (!entry.peeled.empty())
+			std::cout << "\t(peeled: " << entry.peeled << ")";
+		std::cout << "\n";
+	}
+	return 0;
+}
+
+int cmd_mv(const std::vector<std::string>& args, bool porcelain)
+{
+	std::vector<std::string> positional;
+	bool force = false;
+	for (const std::string& arg : args)
+	{
+		if (arg == "--porcelain")
+			continue;
+		if (arg == "--force" || arg == "-f")
+		{
+			force = true;
+			continue;
+		}
+		if (!arg.empty() && arg[0] == '-')
+			return fail_usage("mv: unknown option '" + arg + "'");
+		positional.push_back(arg);
+	}
+	if (positional.size() != 2)
+		return fail_usage("mv: expected <from> <to>");
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+
+	const std::string& from = positional[0];
+	const std::string& to = positional[1];
+	const bool tracked = path_is_tracked(repository.value(), from);
+
+	Result<ProcessResult> moved = move_path(repository.value(), from, to, force);
+	if (!moved)
+		return fail(moved.error());
+
+	if (porcelain)
+	{
+		cli::JsonObject object;
+		object.add("from", from);
+		object.add("to", to);
+		object.add_bool("tracked", tracked);
+		std::cout << object.str() << "\n";
+		return 0;
+	}
+	std::cout << (tracked ? "Moved (git mv) " : "Moved ") << from << " -> " << to << "\n";
+	return 0;
+}
+
+int cmd_ignore(const std::vector<std::string>& args, bool porcelain)
+{
+	std::string action;
+	bool exclude = false;
+	std::vector<std::string> positional;
+	for (const std::string& arg : args)
+	{
+		if (arg == "--porcelain")
+			continue;
+		if (arg == "--exclude" || arg == "-e")
+		{
+			exclude = true;
+			continue;
+		}
+		if (!arg.empty() && arg[0] == '-')
+			return fail_usage("ignore: unknown option '" + arg + "'");
+		if (action.empty() && (arg == "add" || arg == "list" || arg == "remove" || arg == "check"))
+		{
+			action = arg;
+			continue;
+		}
+		positional.push_back(arg);
+	}
+	if (action.empty())
+		action = "list";
+	const IgnoreLocation location = exclude ? IgnoreLocation::RepoExclude : IgnoreLocation::WorktreeGitignore;
+	const char* location_name = exclude ? ".git/info/exclude" : ".gitignore";
+
+	if (action == "check")
+	{
+		if (positional.empty())
+			return fail_usage("ignore check: at least one path required");
+		Result<Repository> repository = open_repo("");
+		if (!repository)
+			return fail(repository.error());
+		Result<std::vector<IgnoredPath>> ignored = check_ignore(repository.value(), positional);
+		if (!ignored)
+			return fail(ignored.error());
+		if (porcelain)
+		{
+			cli::JsonArray array{std::cout};
+			for (const IgnoredPath& entry : ignored.value())
+			{
+				cli::JsonObject object;
+				object.add("path", entry.path);
+				object.add("source", entry.source);
+				object.add_int("line", entry.line);
+				object.add("pattern", entry.pattern);
+				array.add(object);
+			}
+			return 0;
+		}
+		for (const IgnoredPath& entry : ignored.value())
+			std::cout << entry.path << "\t" << entry.source << ":" << entry.line << ": " << entry.pattern << "\n";
+		return 0;
+	}
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+
+	if (action == "add")
+	{
+		if (positional.size() != 1)
+			return fail_usage("ignore add: expected one pattern");
+		Result<void> added = add_ignore_pattern(repository.value(), positional[0], location);
+		if (!added)
+			return fail(added.error());
+		if (porcelain)
+		{
+			cli::JsonObject object;
+			object.add("pattern", positional[0]);
+			object.add("location", location_name);
+			std::cout << object.str() << "\n";
+		}
+		else
+		{
+			std::cout << "Added pattern '" << positional[0] << "' to " << location_name << "\n";
+		}
+		return 0;
+	}
+
+	if (action == "remove")
+	{
+		if (positional.size() != 1)
+			return fail_usage("ignore remove: expected one pattern");
+		Result<bool> removed = remove_ignore_pattern(repository.value(), positional[0], location);
+		if (!removed)
+			return fail(removed.error());
+		if (porcelain)
+		{
+			cli::JsonObject object;
+			object.add("pattern", positional[0]);
+			object.add_bool("removed", removed.value());
+			std::cout << object.str() << "\n";
+			return 0;
+		}
+		std::cout << (removed.value() ? "Removed pattern '" : "Pattern not found: '") << positional[0] << "'\n";
+		return removed.value() ? 0 : 1;
+	}
+
+	// list
+	if (!positional.empty())
+		return fail_usage("ignore list: unexpected argument '" + positional[0] + "'");
+	Result<std::vector<std::string>> patterns = list_ignore_patterns(repository.value(), location);
+	if (!patterns)
+		return fail(patterns.error());
+	if (porcelain)
+	{
+		cli::JsonArray array{std::cout};
+		for (const std::string& pattern : patterns.value())
+		{
+			cli::JsonObject object;
+			object.add("pattern", pattern);
+			object.add("location", location_name);
+			array.add(object);
+		}
+		return 0;
+	}
+	for (const std::string& pattern : patterns.value())
+		std::cout << pattern << "\n";
+	return 0;
+}
+
+int cmd_export(const std::vector<std::string>& args, bool porcelain)
+{
+	std::string rev = "HEAD";
+	std::string output;
+	std::string format_arg;
+	bool have_rev = false;
+	for (std::size_t i = 0; i < args.size(); ++i)
+	{
+		const std::string& arg = args[i];
+		if (arg == "--porcelain")
+			continue;
+		if ((arg == "-o" || arg == "--output") && i + 1 < args.size())
+		{
+			output = args[++i];
+			continue;
+		}
+		if (arg.rfind("--output=", 0) == 0)
+		{
+			output = arg.substr(9);
+			continue;
+		}
+		if (arg == "--format" && i + 1 < args.size())
+		{
+			format_arg = args[++i];
+			continue;
+		}
+		if (arg.rfind("--format=", 0) == 0)
+		{
+			format_arg = arg.substr(9);
+			continue;
+		}
+		if (!arg.empty() && arg[0] == '-')
+			return fail_usage("export: unknown option '" + arg + "'");
+		if (have_rev)
+			return fail_usage("export: too many arguments");
+		rev = arg;
+		have_rev = true;
+	}
+	if (output.empty())
+		return fail_usage("export: --output <path> is required");
+
+	ExportOptions options;
+	if (!format_arg.empty())
+	{
+		if (format_arg == "dir" || format_arg == "directory")
+			options.format = ExportFormat::Directory;
+		else if (format_arg == "tar")
+			options.format = ExportFormat::Tar;
+		else if (format_arg == "zip")
+			options.format = ExportFormat::Zip;
+		else
+			return fail_usage("export: unknown format '" + format_arg + "' (expected dir|tar|zip)");
+	}
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+
+	Result<void> exported = export_archive(repository.value(), rev, output, options);
+	if (!exported)
+		return fail(exported.error());
+
+	if (porcelain)
+	{
+		cli::JsonObject object;
+		object.add("rev", rev);
+		object.add("output", output);
+		object.add("format", export_format_name(options.format));
+		std::cout << object.str() << "\n";
+		return 0;
+	}
+	std::cout << "Exported " << rev << " to " << output << "\n";
+	return 0;
+}
+
+int cmd_clone(const std::vector<std::string>& args, bool porcelain)
+{
+	CloneOptions options;
+	std::vector<std::string> positional;
+	for (std::size_t i = 0; i < args.size(); ++i)
+	{
+		const std::string& arg = args[i];
+		if (arg == "--porcelain")
+			continue;
+		if (arg == "--recursive" || arg == "--recurse-submodules")
+		{
+			options.recursive = true;
+			continue;
+		}
+		if ((arg == "--branch" || arg == "-b") && i + 1 < args.size())
+		{
+			options.branch = args[++i];
+			continue;
+		}
+		if (arg.rfind("--branch=", 0) == 0)
+		{
+			options.branch = arg.substr(9);
+			continue;
+		}
+		if (arg == "--depth" && i + 1 < args.size())
+		{
+			options.depth = std::atoi(args[++i].c_str());
+			continue;
+		}
+		if (arg.rfind("--depth=", 0) == 0)
+		{
+			options.depth = std::atoi(arg.substr(8).c_str());
+			continue;
+		}
+		if (!arg.empty() && arg[0] == '-')
+			return fail_usage("clone: unknown option '" + arg + "'");
+		positional.push_back(arg);
+	}
+	if (positional.size() != 2)
+		return fail_usage("clone: expected <url> <path>");
+
+	Result<std::string> cloned = clone(positional[0], positional[1], options);
+	if (!cloned)
+		return fail(cloned.error());
+
+	if (porcelain)
+	{
+		cli::JsonObject object;
+		object.add("url", positional[0]);
+		object.add("path", cloned.value());
+		object.add_bool("recursive", options.recursive);
+		std::cout << object.str() << "\n";
+		return 0;
+	}
+	std::cout << "Cloned " << positional[0] << " into " << cloned.value() << "\n";
+	return 0;
+}
+
+int cmd_conflicts(const std::vector<std::string>& args, bool porcelain)
+{
+	for (const std::string& arg : args)
+	{
+		if (arg == "--porcelain")
+			continue;
+		return fail_usage("conflicts: unexpected argument '" + arg + "'");
+	}
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+
+	Result<RepoState> state = repo_state(repository.value());
+	if (!state)
+		return fail(state.error());
+	Result<std::vector<ConflictEntry>> list = conflicts(repository.value());
+	if (!list)
+		return fail(list.error());
+
+	if (porcelain)
+	{
+		std::vector<std::string> conflict_objects;
+		for (const ConflictEntry& entry : list.value())
+		{
+			cli::JsonObject object;
+			object.add("path", entry.path);
+			object.add("base", entry.base_hash);
+			object.add("ours", entry.ours_hash);
+			object.add("theirs", entry.theirs_hash);
+			conflict_objects.push_back(object.str());
+		}
+		cli::JsonObject object;
+		object.add("operation", operation_name(state.value().operation));
+		object.add_bool("inMerge", state.value().in_merge);
+		object.add_bool("inRebase", state.value().in_rebase);
+		object.add_bool("rebaseInteractive", state.value().rebase_interactive);
+		object.add_bool("inCherryPick", state.value().in_cherry_pick);
+		object.add_bool("inRevert", state.value().in_revert);
+		object.add_bool("inBisect", state.value().in_bisect);
+		if (!state.value().head_name.empty())
+			object.add("headName", state.value().head_name);
+		if (!state.value().orig_head.empty())
+			object.add("origHead", state.value().orig_head);
+		object.add_raw("conflicts", "[" + detail::join(conflict_objects, ",") + "]");
+		std::cout << object.str() << "\n";
+		return 0;
+	}
+
+	if (list.value().empty())
+	{
+		if (state.value().in_progress())
+			std::cout << "No conflicts; operation in progress: " << operation_name(state.value().operation) << "\n";
+		else
+			std::cout << "No operation in progress\n";
+		return 0;
+	}
+
+	std::cout << "Operation in progress: " << operation_name(state.value().operation) << "\n";
+	std::cout << "Conflicted files:\n";
+	for (const ConflictEntry& entry : list.value())
+		std::cout << "  " << entry.path << " (base " << (entry.base_hash.empty() ? "-" : entry.base_hash.substr(0, 7))
+		          << ", ours " << (entry.ours_hash.empty() ? "-" : entry.ours_hash.substr(0, 7))
+		          << ", theirs " << (entry.theirs_hash.empty() ? "-" : entry.theirs_hash.substr(0, 7)) << ")\n";
+	return 0;
+}
+
+int cmd_cleanup(const std::vector<std::string>& args, bool porcelain)
+{
+	CleanOptions options;
+	std::vector<std::string> positional;
+	for (const std::string& arg : args)
+	{
+		if (arg == "--porcelain")
+			continue;
+		if (arg == "-n" || arg == "--dry-run")
+		{
+			options.dry_run = true;
+			continue;
+		}
+		if (arg == "-f" || arg == "--force")
+		{
+			options.dry_run = false;
+			continue;
+		}
+		if (arg == "-d" || arg == "--dirs")
+		{
+			options.remove_untracked_dirs = true;
+			continue;
+		}
+		if (arg == "-x" || arg == "--ignored")
+		{
+			options.include_ignored = true;
+			continue;
+		}
+		if (!arg.empty() && arg[0] == '-')
+			return fail_usage("cleanup: unknown option '" + arg + "'");
+		positional.push_back(arg);
+	}
+	if (!positional.empty())
+		return fail_usage("cleanup: path filters are not supported; the whole worktree is cleaned");
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+
+	Result<CleanResult> cleaned = cleanup(repository.value(), options);
+	if (!cleaned)
+		return fail(cleaned.error());
+
+	if (porcelain)
+	{
+		cli::JsonObject object;
+		object.add_bool("dryRun", options.dry_run);
+		object.add_string_array("files", cleaned.value().files);
+		object.add_string_array("dirs", cleaned.value().dirs);
+		object.add_string_array("ignoredFiles", cleaned.value().ignored_files);
+		object.add_string_array("ignoredDirs", cleaned.value().ignored_dirs);
+		std::cout << object.str() << "\n";
+		return 0;
+	}
+
+	const char* verb = options.dry_run ? "Would remove" : "Removed";
+	for (const std::string& file : cleaned.value().files)
+		std::cout << verb << " " << file << "\n";
+	for (const std::string& dir : cleaned.value().dirs)
+		std::cout << verb << " " << dir << "/\n";
+	for (const std::string& file : cleaned.value().ignored_files)
+		std::cout << verb << " " << file << " (ignored)\n";
+	for (const std::string& dir : cleaned.value().ignored_dirs)
+		std::cout << verb << " " << dir << "/ (ignored)\n";
+	if (cleaned.value().empty())
+		std::cout << "Nothing to clean\n";
+	return 0;
+}
+
+int cmd_submodule(const std::vector<std::string>& args, bool porcelain)
+{
+	std::string action = "list";
+	bool recursive = false;
+	bool init = false;
+	std::vector<std::string> positional;
+	for (const std::string& arg : args)
+	{
+		if (arg == "--porcelain")
+			continue;
+		if (arg == "--recursive")
+		{
+			recursive = true;
+			continue;
+		}
+		if (arg == "--init")
+		{
+			init = true;
+			continue;
+		}
+		if (!arg.empty() && arg[0] == '-')
+			return fail_usage("submodule: unknown option '" + arg + "'");
+		if (action == "list" && (arg == "list" || arg == "status" || arg == "summary" || arg == "update" || arg == "init"))
+		{
+			action = arg;
+			continue;
+		}
+		positional.push_back(arg);
+	}
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+
+	if (action == "list" || action == "status")
+	{
+		if (!positional.empty())
+			return fail_usage("submodule " + action + ": unexpected argument '" + positional[0] + "'");
+		Result<std::vector<SubmoduleEntry>> entries = submodule_list(repository.value(), recursive);
+		if (!entries)
+			return fail(entries.error());
+		if (porcelain)
+		{
+			cli::JsonArray array{std::cout};
+			for (const SubmoduleEntry& entry : entries.value())
+			{
+				cli::JsonObject object;
+				object.add("hash", entry.hash);
+				object.add("path", entry.path);
+				object.add("status", std::string{entry.status});
+				object.add("describe", entry.describe);
+				array.add(object);
+			}
+			return 0;
+		}
+		for (const SubmoduleEntry& entry : entries.value())
+			std::cout << entry.status << " " << entry.hash << " " << entry.path
+			          << (entry.describe.empty() ? "" : " (" + entry.describe + ")") << "\n";
+		return 0;
+	}
+
+	Result<ProcessResult> proc = [&]() -> Result<ProcessResult> {
+		if (action == "summary")
+		{
+			if (!positional.empty())
+				return Error::usage("submodule summary: unexpected argument '" + positional[0] + "'");
+			return submodule_summary(repository.value());
+		}
+		if (action == "update")
+		{
+			if (positional.size() > 1)
+				return Error::usage("submodule update: at most one path");
+			return submodule_update(repository.value(), init, recursive, positional.empty() ? "" : positional[0]);
+		}
+		// init
+		if (positional.size() > 1)
+			return Error::usage("submodule init: at most one path");
+		return submodule_init(repository.value(), positional.empty() ? "" : positional[0]);
+	}();
+	if (!proc)
+		return fail(proc.error());
+
+	if (porcelain)
+	{
+		cli::JsonObject object;
+		object.add("command", action);
+		object.add_int("exitCode", proc.value().exit_code);
+		object.add("stdout", proc.value().out);
+		object.add("stderr", proc.value().err);
+		std::cout << object.str() << "\n";
+		return proc.value().exit_code == 0 ? 0 : 1;
+	}
+	std::cout << proc.value().out;
+	std::cerr << proc.value().err;
+	return proc.value().exit_code == 0 ? 0 : 1;
+}
+
+int cmd_worktree(const std::vector<std::string>& args, bool porcelain)
+{
+	std::vector<std::string> positional;
+	for (const std::string& arg : args)
+	{
+		if (arg == "--porcelain")
+			continue;
+		if (!arg.empty() && arg[0] == '-')
+			return fail_usage("worktree: unknown option '" + arg + "'");
+		if (arg == "add" || arg == "remove" || arg == "prune")
+			return fail_usage("worktree: action '" + arg + "' is not supported yet (list only)");
+		positional.push_back(arg);
+	}
+	if (!positional.empty() && positional[0] != "list")
+		return fail_usage("worktree: unknown action '" + positional[0] + "' (expected list)");
+	if (positional.size() > 1)
+		return fail_usage("worktree list: unexpected argument '" + positional[1] + "'");
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+
+	Result<std::vector<WorktreeEntry>> worktrees = list_worktrees(repository.value());
+	if (!worktrees)
+		return fail(worktrees.error());
+
+	if (porcelain)
+	{
+		cli::JsonArray array{std::cout};
+		for (const WorktreeEntry& entry : worktrees.value())
+		{
+			cli::JsonObject object;
+			object.add("path", entry.path);
+			object.add("head", entry.head);
+			if (!entry.branch.empty())
+				object.add("branch", entry.branch);
+			object.add_bool("detached", entry.detached);
+			object.add_bool("bare", entry.bare);
+			object.add_bool("locked", entry.locked);
+			object.add_bool("prunable", entry.prunable);
+			array.add(object);
+		}
+		return 0;
+	}
+	for (const WorktreeEntry& entry : worktrees.value())
+	{
+		std::cout << entry.path << "\t" << entry.head;
+		if (!entry.branch.empty())
+			std::cout << "\t[" << entry.branch << "]";
+		else if (entry.bare)
+			std::cout << "\t(bare)";
+		else if (entry.detached)
+			std::cout << "\t(detached)";
+		std::cout << "\n";
+	}
+	return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -951,6 +1909,28 @@ int main(int argc, char** argv)
 		return cmd_remote(args, porcelain);
 	if (command == "fetch" || command == "pull" || command == "push")
 		return cmd_sync(command, args, porcelain);
+	if (command == "tag")
+		return cmd_tag(args, porcelain);
+	if (command == "reflog")
+		return cmd_reflog(args, porcelain);
+	if (command == "ref" || command == "refs")
+		return cmd_ref(args, porcelain);
+	if (command == "mv" || command == "rename")
+		return cmd_mv(args, porcelain);
+	if (command == "ignore")
+		return cmd_ignore(args, porcelain);
+	if (command == "export")
+		return cmd_export(args, porcelain);
+	if (command == "clone")
+		return cmd_clone(args, porcelain);
+	if (command == "conflicts")
+		return cmd_conflicts(args, porcelain);
+	if (command == "cleanup")
+		return cmd_cleanup(args, porcelain);
+	if (command == "submodule")
+		return cmd_submodule(args, porcelain);
+	if (command == "worktree")
+		return cmd_worktree(args, porcelain);
 
 	return fail_usage("unknown command '" + command + "'");
 }

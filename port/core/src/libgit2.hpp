@@ -75,6 +75,8 @@ using ObjectPtr = git_ptr<git_object, git_object_free>;
 using BranchIteratorPtr = git_ptr<git_branch_iterator, git_branch_iterator_free>;
 using RemotePtr = git_ptr<git_remote, git_remote_free>;
 using BufPtr = git_ptr<git_buf, git_buf_dispose>;
+using ReflogPtr = git_ptr<git_reflog, git_reflog_free>;
+using IndexConflictIteratorPtr = git_ptr<git_index_conflict_iterator, git_index_conflict_iterator_free>;
 
 /// Status entry count. Note: libgit2 1.8 did NOT rename
 /// git_status_list_entrycount (the new-style accessor never shipped),
@@ -106,5 +108,21 @@ inline std::string oid_to_str(const git_oid* oid)
 	git_oid_tostr(hex, sizeof(hex), oid);
 	return hex;
 }
+
+// --- libgit2 1.9 compatibility -------------------------------------------
+// libgit2 1.9 renamed the remaining `oid` fields/parameters to `id`
+// (reflog entry accessors, index entry struct). The old spellings only
+// exist as deprecated declarations there (which would trip -Wall);
+// older versions only have the old ones. Pick per version so the port
+// builds warning-free from libgit2 1.3 (Ubuntu 22.04) through 1.9+.
+#if LIBGIT2_VER_MAJOR > 1 || (LIBGIT2_VER_MAJOR == 1 && LIBGIT2_VER_MINOR >= 9)
+inline const git_oid* reflog_entry_old_id(const git_reflog_entry* entry) { return git_reflog_entry_id_old(entry); }
+inline const git_oid* reflog_entry_new_id(const git_reflog_entry* entry) { return git_reflog_entry_id_new(entry); }
+inline const git_oid* index_entry_id(const git_index_entry* entry) { return &entry->id; }
+#else
+inline const git_oid* reflog_entry_old_id(const git_reflog_entry* entry) { return git_reflog_entry_oid_old(entry); }
+inline const git_oid* reflog_entry_new_id(const git_reflog_entry* entry) { return git_reflog_entry_oid_new(entry); }
+inline const git_oid* index_entry_id(const git_index_entry* entry) { return &entry->oid; }
+#endif
 
 } // namespace tgitcore::detail
