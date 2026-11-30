@@ -1,71 +1,151 @@
-# port/packaging — install layout for the Phase 1 Linux port
+# port/packaging — packaging and install layout for the Linux port
 
-User-level packaging for the TortoiseGit Linux shell integration
-(`port/shell`): an application menu entry, the application icon, and
-idempotent install/uninstall scripts.  (AppImage / Flatpak packaging is
-deliberately **out of scope** for Phase 1 — see the roadmap note at the end.)
+This directory owns everything that turns the port into an installed
+product on a Linux machine:
+
+1. the **user-level installer** for a source checkout (Phase 1 deliverable,
+   unchanged), and
+2. the **distro package metadata and build scripts** for the release
+   packages (`.deb`, `.rpm`, source tarball) plus the CI workflow that
+   produces them on every GitHub release.
+
+The end-user guide with install instructions (including how to install
+the release packages), verification walkthroughs and troubleshooting
+lives in `docs/port/INSTALL-LINUX.md`.
 
 ## Contents
 
 | Path | Purpose |
 |---|---|
-| `tortoisegit.desktop` | application menu entry (`Type=Application`, `Exec=tortoisegit --command about` per the CLI contract in PORTING.md section 5 — the argument-less `tortoisegit` is equally valid, while a bare positional `about` is a usage error in the app's CLI; `Categories=Development;RevisionControl;`). Passes `desktop-file-validate`. |
-| `icons/hicolor/256x256/apps/tortoisegit.png` | the real TortoiseGit application icon, extracted from the project's own `src/Resources/Tortoise.ico` (GPL-2.0, same project — no new licensing introduced). |
-| `tools/extract-icon.py` | regenerates the PNG from `src/Resources/Tortoise.ico` byte-identically (stdlib only): `python3 port/packaging/tools/extract-icon.py` |
-| `install.sh` / `uninstall.sh` | POSIX shell, `set -eu`, shellcheck-clean; install or remove everything, user-level by default. |
+| `install.sh` / `uninstall.sh` | POSIX shell, `set -eu`, shellcheck-clean user-level (or `--system`/`--prefix`) install of the shell integration. The package build reuses `install.sh --system` so the packaged layout and the manual layout can never diverge. |
+| `tortoisegit.desktop` | application menu entry (`Exec=tortoisegit --command about`, `Categories=Development;RevisionControl;`). Passes `desktop-file-validate`. |
+| `icons/hicolor/256x256/apps/tortoisegit.png` | the real TortoiseGit application icon, extracted from `src/Resources/Tortoise.ico` with `tools/extract-icon.py` (GPL-2.0, same project). |
+| `scripts/lib.sh` | shared helpers for the build scripts: repo-root resolution, single-source-of-truth version parsing from the CMake projects, work-dir setup, and `tgit_build_and_stage` (build `port/core` + `port/app`, stage the whole product into a DESTDIR tree). |
+| `scripts/smoke-test-installed.sh` | post-install smoke test run by CI inside every build container *before* the package is uploaded: package metadata ↔ binary version consistency, `tortoisegit --version` (offscreen Qt), `tgit status` on a fresh git worktree (libgit2 via libtgitcore), every integration file at its install path, `desktop-file-validate`, extension byte-compile, ldconfig registration. |
+| `deb/control.template` + `deb/build-deb.sh` | Debian package metadata and the build script (plain `dpkg-deb`, no debhelper needed). |
+| `rpm/tortoisegit.spec.in` + `rpm/build-rpm.sh` | RPM spec and the build script (`rpmbuild -bb` over the staged tree). |
+| `src/build-source-tarball.sh` | source pack via `git archive` of `HEAD` (`port/` + `docs/` + the shared port documents, LICENSE), verified to contain the port tree and to not contain `src/`. |
 
-## Icon provenance
+## Design decisions
 
-TASK.md allows either converting the existing GPL'd resources or shipping an
-original SVG placeholder.  We ship the **real icon**: modern `.ico` files
-embed large sizes as PNGs, so `tools/extract-icon.py` slices the 256x256 PNG
-out of `src/Resources/Tortoise.ico` without any image toolkit.  The upstream
-wordmark `TortoiseGit_Logo.svgz` is a 750x134 banner and unsuitable as a
-square app icon; a full themed icon set (16-48 px menu icons, overlay
-emblems) is Phase 2 material.
+**One product, one package.** Each distro gets a single `tortoisegit`
+package containing the Qt app, the `tgit` CLI, `libtgitcore.so.0`, and
+the complete shell integration — the fewest moving parts that install
+cleanly (a `-core` split would only add cross-package version
+constraints with no benefit in Phase 1).
 
-## Usage
+**Built per distro, deps computed per distro.** Every package is built
+inside a container of the target distro, so the binaries and the
+dependency list always match that distro:
 
-Install for the current user (defaults, XDG-conformant):
+* `.deb`: `Depends` is computed at build time by mapping the `NEEDED`
+  ELF sonames of the shipped binaries to package names with `dpkg -S`
+  — e.g. trixie yields `libgit2-1.9,libqt6core6t64,...` while bookworm
+  yields `libgit2-1.5,libqt6core6,...` without any per-distro table.
+  `git` is a hard `Depends` (the app shells out to git); `qt6-qpa-plugins`
+  (the dlopen'ed Qt platform plugins) is added when it exists on the
+  build distro; `python3-nautilus` and `libnotify-bin` are `Recommends`.
+* `.rpm`: ELF requires are generated by rpmbuild's dependency generator;
+  the spec adds `Requires: git`, `Recommends: python3-nautilus, libnotify`
+  (weak deps, skipped where unresolvable) and — only when the build
+  distro splits the Qt platform plugins into a separate package —
+  `Requires: qt6-qtbase-gui` (Fedora).
 
-    sh port/packaging/install.sh
+**No maintainer scripts on Debian.** `dpkg` triggers already refresh the
+desktop database and the icon cache when packages touch those
+directories, so the `.deb` ships no `postinst`.  The `.rpm` only has the
+classic `%post/%postun` ldconfig scriptlets for `libtgitcore.so.0`.
 
-System-wide (below /usr/local, usually with sudo):
+**Staging is the single source of truth.** Both build scripts stage the
+identical tree (`tgit_build_and_stage`): `cmake --install` of both CMake
+projects plus `install.sh --system --prefix <staging>/usr`, then prune
+development-only files (headers, the unversioned `libtgitcore.so`
+symlink, the static archive, any generated `mimeinfo.cache`).  The
+packaging build passes `-DBUILD_SHARED_LIBS=ON` so `libtgitcore` is the
+versioned shared library the CMake project describes (`VERSION`/
+`SOVERSION` are set on the target); the default (static) build of
+`port/core` is not affected.
 
-    sudo sh port/packaging/install.sh --system
+**Version.** 0.1.0 (Phase 1) — parsed from the `project()` versions of
+`port/core` and `port/app` (they must agree) so the CMake projects stay
+the single source of truth; the smoke test asserts the package metadata,
+`tortoisegit --version`, `tgit --version` and `tortoisegit-menu.sh
+--version` all report it.  (The version literal also lives in
+`tortoisegit-menu.sh` and the Nautilus extension; the smoke test catches
+drift at package time.)
 
-Packagers can redirect the system prefix:
+## Distro matrix and release asset names
 
-    sh port/packaging/install.sh --system --prefix /opt/tortoisegit
+| Target | Build image | Asset name |
+|---|---|---|
+| Debian 12 (bookworm) | `debian:12` | `tortoisegit-0.1.0-debian12_amd64.deb` |
+| Debian 13 (trixie) | `debian:13` | `tortoisegit-0.1.0-debian13_amd64.deb` |
+| Ubuntu 22.04 LTS | `ubuntu:22.04` | `tortoisegit-0.1.0-ubuntu22.04_amd64.deb` |
+| Ubuntu 24.04 LTS | `ubuntu:24.04` | `tortoisegit-0.1.0-ubuntu24.04_amd64.deb` |
+| Fedora 43 | `fedora:43` | `tortoisegit-0.1.0-fedora43.x86_64.rpm` |
+| Source pack | repo `HEAD` | `tortoisegit-0.1.0.tar.gz` |
 
-Uninstall: `sh port/packaging/uninstall.sh` (same `--system`/`--prefix`
-options).  Both scripts are idempotent; uninstall only removes files it owns
-and never touches other extensions in the shared directories.  What gets
-installed (user mode):
+**openSUSE Leap 15 — documented skip (TASK-RELEASE.md allows skipping
+Leap only with a documented reason).**  Leap 15.6 ships Qt 6 *runtime*
+libraries only (`libQt6Core6`, `libQt6Widgets6` 6.6.3) and **no Qt 6
+development files** (no `qt6-qtbase`/`libqt6-qtbase` devel package, no
+`Qt6Config.cmake` anywhere in the official repositories, and no
+maintained third-party Qt6 devel build for Leap 15.6 either — verified
+2026-11 against the official Leap 15.6 repo set).  The port's GUI
+requires Qt 6, so the app cannot be built there without bundling Qt or
+adding external repositories, which would break the "installs cleanly
+from the distro's own repositories" guarantee.  `build-rpm.sh` is
+distro-generic (`dnf`/`zypper`): adding Leap becomes trivial once SUSE
+publishes Qt6 devel files for it.
 
-```
-~/.local/share/nautilus-python/extensions/tortoisegit_nautilus.py
-~/.local/share/nemo-python/extensions/tortoisegit_nautilus.py
-~/.local/share/kio/servicemenus/org.tortoisegit.servicemenu.desktop        (Plasma 6)
-~/.local/share/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop    (Dolphin >= 20.04)
-~/.local/share/applications/tortoisegit.desktop
-~/.local/share/icons/hicolor/256x256/apps/tortoisegit.png
-~/.local/bin/tortoisegit-menu.sh                    (executable)
-```
+## CI: `.github/workflows/port-release-packages.yml`
 
-The end-user guide with verification walkthroughs and troubleshooting lives
-in `docs/port/INSTALL-LINUX.md`.
+Triggers: **release published** and **workflow_dispatch**.  Per distro
+(in a `container:` of that distro): install build deps → build →
+package → **install the package and run
+`scripts/smoke-test-installed.sh`** → upload as a workflow artifact.
+A final `publish-to-release` job (release trigger only) downloads all
+package artifacts and attaches them to the triggering release with
+`gh release upload` (token via `github.token`, `contents: write`
+scoped to that job).  In `workflow_dispatch` mode nothing touches any
+release; the packages remain downloadable workflow artifacts.  On
+failure, build/install logs are uploaded (`if: failure()`).
+
+A green `workflow_dispatch` run is the mandatory proof that the
+pipeline works *before* the first real release is published.
+
+## Building packages locally
+
+Inside a matching environment (container or WSL), from the repo root:
+
+    # Debian/Ubuntu .deb (e.g. inside debian:12/13, ubuntu:22.04/24.04,
+    # or the WSL Debian 13 box):
+    sh port/packaging/deb/build-deb.sh debian13
+
+    # Fedora .rpm (root required: rpmbuild records file ownership):
+    sh port/packaging/rpm/build-rpm.sh fedora43
+
+    # Source tarball:
+    sh port/packaging/src/build-source-tarball.sh
+
+Defaults: work dir `~/build/tgit-pkg` (override with
+`TGIT_PKG_WORKDIR`), output `$TGIT_PKG_WORKDIR/out`, jobs `nproc`
+capped at 6 (override with `TGIT_PKG_JOBS`).  Then install the package
+on the same system and run `scripts/smoke-test-installed.sh` — the same
+gate CI applies.
 
 ## Testing
 
-`port/shell/tests/test_packaging.py` runs install/uninstall functionally in a
-sandbox (HOME and XDG directories redirected into pytest tmp dirs; system mode
-via `--prefix`), checks idempotency, that foreign files are left alone, and
-runs `shellcheck` over every shipped script.  See `port/shell/README.md` for
-the full test cycle.
+* `port/shell/tests/test_packaging.py` functionally covers
+  `install.sh`/`uninstall.sh` (sandboxed, idempotency, foreign files).
+* The port-shell CI runs `shellcheck` and `/bin/sh -n` over every
+  shipped script — including all packaging scripts here.
+* Every package build in CI is install-smoke-tested inside its build
+  container before upload (see above).
 
 ## Roadmap
 
-Phase 2: distro packages (.deb/.rpm with proper dependencies), AppImage /
-Flatpak bundling of the Qt app, a complete themed icon set, and overlay icons
-via the Nautilus emblem API.
+Phase 2: further distributions (openSUSE once Qt6 devel files are
+published for it), AppImage / Flatpak bundling of the Qt app, a complete
+themed icon set (16-48 px menu icons, overlay icons via the Nautilus
+emblem API), and `Languages/*.po` reuse.

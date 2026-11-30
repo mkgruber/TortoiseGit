@@ -1,0 +1,15 @@
+Package: tortoisegit
+Version: @VERSION@
+Section: vcs
+Priority: optional
+Architecture: @ARCH@
+Maintainer: TortoiseGit Linux port <https://github.com/mkgruber/TortoiseGit>
+Depends: @DEPENDS@
+Recommends: @RECOMMENDS@
+Homepage: https://github.com/mkgruber/TortoiseGit
+Description: TortoiseGit for Linux: GUI, CLI and file-manager integration
+ Cross-platform Phase 1 port of TortoiseGit: the tortoisegit Qt 6 GUI
+ application, the tgit command line interface built on libtgitcore
+ (libgit2), and the shell integration for GNOME Files (Nautilus), Nemo
+ and KDE Dolphin: context-menu entries, the application menu entry and
+ icons. One package installs the whole product.

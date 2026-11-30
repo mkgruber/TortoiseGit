@@ -1,0 +1,78 @@
+# tortoisegit.spec.in -- RPM spec template for the TortoiseGit Linux port
+# binary package (filled in by port/packaging/rpm/build-rpm.sh).
+#
+# This spec is built with `rpmbuild -bb` only: there is no %prep/%build
+# because the component CMake projects (port/core, port/app) are built and
+# staged into a DESTDIR tree by build-rpm.sh first; %install copies that
+# staged tree into %{buildroot}.  ELF requires (libgit2, Qt 6, glibc, ...)
+# are generated automatically by rpmbuild's dependency generator from the
+# staged binaries, so they always match the distro the package was built
+# on.
+#
+# %{tgit_staging} must be passed on the rpmbuild command line:
+#   rpmbuild -bb ... --define "tgit_staging /path/to/staging/root"
+
+Name:           tortoisegit
+Version:        @VERSION@
+Release:        1%{?dist}
+Summary:        TortoiseGit for Linux: Qt GUI, tgit CLI and file-manager integration
+License:        GPL-2.0-only
+URL:            https://github.com/mkgruber/TortoiseGit
+
+%description
+Cross-platform Phase 1 port of TortoiseGit: the tortoisegit Qt 6 GUI
+application, the tgit command line interface built on libtgitcore
+(libgit2), and the shell integration for GNOME Files (Nautilus), Nemo
+and KDE Dolphin: context-menu entries, the application menu entry and
+icons. One package installs the whole product.
+
+# The git CLI is the app's git backend (PORTING.md section 6: the GUI
+# shells out to git, like TortoiseProc.exe calls git.exe).
+Requires:       git
+
+# Weak dependencies: the GNOME Files integration needs python3-nautilus at
+# runtime and the menu helper uses notify-send for user-visible messages.
+# dnf and zypper install Recommends by default and silently skip them on
+# distros where the package does not exist under that name.
+Recommends:     python3-nautilus
+Recommends:     libnotify
+
+# The Qt platform plugins (offscreen, xcb, ...) are dlopen'ed at runtime,
+# so no ELF NEEDED entry records them.  build-rpm.sh passes the
+# tgit_qtgui_requires macro when the build distro splits them into a
+# separate qt6-qtbase-gui package (Fedora); on distros that ship the
+# plugins inside the main Qt base package (openSUSE) nothing is needed
+# here -- the auto-generated ELF requires already cover it.
+%{?tgit_qtgui_requires}
+
+%install
+rm -rf %{buildroot}
+mkdir -p %{buildroot}
+cp -a "%{tgit_staging}/." "%{buildroot}/"
+
+%files
+%{_bindir}/tortoisegit
+%{_bindir}/tgit
+%{_bindir}/tortoisegit-menu.sh
+%{_libdir}/libtgitcore.so.0*
+%dir %{_datadir}/nautilus-python
+%dir %{_datadir}/nautilus-python/extensions
+%{_datadir}/nautilus-python/extensions/tortoisegit_nautilus.py
+%dir %{_datadir}/nemo-python
+%dir %{_datadir}/nemo-python/extensions
+%{_datadir}/nemo-python/extensions/tortoisegit_nautilus.py
+%dir %{_datadir}/kio
+%dir %{_datadir}/kio/servicemenus
+%{_datadir}/kio/servicemenus/org.tortoisegit.servicemenu.desktop
+%dir %{_datadir}/dolphin
+%dir %{_datadir}/dolphin/servicemenus
+%{_datadir}/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop
+%{_datadir}/applications/tortoisegit.desktop
+%dir %{_datadir}/icons/hicolor/256x256/apps
+%{_datadir}/icons/hicolor/256x256/apps/tortoisegit.png
+
+# Refresh the dynamic linker cache for the new libtgitcore (both paths:
+# /sbin/ldconfig is a symlink to /usr/sbin on usr-merged distros and the
+# real file on openSUSE Leap-style layouts).
+%post -p /sbin/ldconfig
+%postun -p /sbin/ldconfig
