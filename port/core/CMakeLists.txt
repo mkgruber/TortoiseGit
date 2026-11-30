@@ -25,15 +25,26 @@ pkg_check_modules(GIT2 REQUIRED IMPORTED_TARGET libgit2)
 
 add_library(tgitcore
 	src/branch.cpp
+	src/cleanup.cpp
+	src/clone.cpp
 	src/commit.cpp
 	src/config.cpp
 	src/diff.cpp
+	src/export.cpp
+	src/ignore.cpp
 	src/log.cpp
+	src/mergestate.cpp
+	src/mv.cpp
 	src/process.cpp
+	src/reflog.cpp
+	src/refs.cpp
 	src/repo.cpp
-	src/stash.cpp
 	src/status.cpp
+	src/stash.cpp
+	src/submodule.cpp
 	src/sync.cpp
+	src/tag.cpp
+	src/worktree.cpp
 )
 
 add_library(tgitcore::tgitcore ALIAS tgitcore)
@@ -96,6 +107,18 @@ if(TGITCORE_BUILD_TESTS)
 		tests/integration_sync.cpp
 		tests/integration_stash.cpp
 		tests/integration_cli.cpp
+		tests/integration_tags.cpp
+		tests/integration_reflog.cpp
+		tests/integration_refs.cpp
+		tests/integration_mv.cpp
+		tests/integration_ignore.cpp
+		tests/integration_export.cpp
+		tests/integration_clone.cpp
+		tests/integration_mergestate.cpp
+		tests/integration_cleanup.cpp
+		tests/integration_submodule.cpp
+		tests/integration_worktree.cpp
+		tests/integration_cli_phase2.cpp
 	)
 	target_link_libraries(tgitcore_tests PRIVATE tgitcore::tgitcore Catch2::Catch2WithMain)
 	if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
