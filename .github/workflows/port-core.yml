@@ -78,3 +78,51 @@ jobs:
             -v "$GITHUB_WORKSPACE:/src:ro" \
             -e TGITCORE_SOURCE_DIR=/src/port/core \
             tgitcore-build bash /src/port/docker/build-and-test.sh
+
+  # Guards the libgit2 version-compat shims against the oldest supported
+  # libgit2 releases (the release containers build against each distro's
+  # NATIVE libgit2; ubuntu-latest only exercises the newest). Compile-only:
+  # Catch2 v3 is not packaged on these older distros — the full test suite
+  # runs in the build job above.
+  old-libgit2:
+    name: old-libgit2 compile (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [debian:12, ubuntu:22.04]
+    container: ${{ matrix.image }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config libgit2-dev
+
+      - name: Report native libgit2 version
+        run: pkg-config --modversion libgit2
+
+      - name: Configure (compile-only)
+        run: |
+          cmake -S port/core -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DTGITCORE_BUILD_TESTS=OFF \
+            -DTGITCORE_BUILD_CLI=ON
+
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+
+      - name: Smoke the CLI
+        run: ./build/tgit --version
+
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: port-core-oldlibgit2-logs-${{ matrix.image }}
+          path: |
+            build/CMakeCache.txt
+          if-no-files-found: warn
