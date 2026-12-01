@@ -222,7 +222,7 @@ bool BlameModel::isZeroSha(const QString &sha)
 QString BlameModel::formatDate(qint64 timeSecs, const QString &tz,
                                bool withSeconds, bool withTz)
 {
-    QDateTime dt = QDateTime::fromSecsSinceEpoch(timeSecs, QTimeZone::UTC);
+    QDateTime dt = QDateTime::fromSecsSinceEpoch(timeSecs, QTimeZone::utc());
     dt = dt.addSecs(tzOffsetSeconds(tz));
     QString format = QStringLiteral("yyyy-MM-dd HH:mm");
     if (withSeconds)

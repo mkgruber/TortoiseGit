@@ -73,10 +73,10 @@ tgit_find_lrelease() {
         command -v lrelease6
         return 0
     fi
-    if command -v lrelease >/dev/null 2>&1; then
-        command -v lrelease
-        return 0
-    fi
+    # Prefer the real, versioned Qt 6 binaries over anything on PATH: on some
+    # distros (e.g. Ubuntu 22.04) /usr/bin/lrelease is a qtchooser wrapper
+    # that cannot resolve any Qt installation inside minimal containers
+    # ("could not find a Qt installation of ''").
     for cand in \
         /usr/lib/qt6/bin/lrelease \
         /usr/lib/qt6/tools/lrelease \
@@ -88,6 +88,10 @@ tgit_find_lrelease() {
             return 0
         fi
     done
+    if command -v lrelease >/dev/null 2>&1; then
+        command -v lrelease
+        return 0
+    fi
     return 1
 }
 
