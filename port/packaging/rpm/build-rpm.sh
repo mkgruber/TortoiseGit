@@ -6,9 +6,12 @@
 # package names by construction.
 #
 # The single package `tortoisegit` ships the whole product: the Qt 6
-# tortoisegit app, the tgit CLI + libtgitcore, and the shell integration
-# (Nautilus/Nemo extension, Dolphin servicemenus, menu helper, desktop
-# entry, icon).
+# tortoisegit app, the tgit CLI + libtgitcore, the satellite tools
+# (tortoiseudiff, tortoiseidiff, tortoiseblame, tortoisemerge), the status
+# cache (tgitcache CLI + tgitcached daemon, plus its optional systemd user
+# unit), the .qm translation artifacts (share/tortoisegit/translations), and
+# the shell integration (Nautilus/Nemo extension, Dolphin servicemenus, menu
+# helper, desktop entry, icon).
 #
 # Usage:  build-rpm.sh <distro-label>
 #         e.g. build-rpm.sh fedora43
@@ -19,8 +22,9 @@
 #
 # Requires: root (rpmbuild records the ownership of the staged files),
 # rpmbuild (rpm-build), gcc-c++, cmake, ninja-build, pkg-config,
-# libgit2-devel, qt6-qtbase-devel (see the CI workflow for the exact
-# per-distro package sets).
+# libgit2-devel, qt6-qtbase-devel, qt6-qttools-devel (lrelease for the
+# .qm translations), qt6-qttranslations (Qt's own qtbase_<lang>.qm
+# copies) (see the CI workflow for the exact per-distro package sets).
 #
 # Note on openSUSE Leap 15: this script is distro-generic, but Leap 15.6
 # publishes Qt6 *runtime* libraries only (libQt6Core6 6.6.3) and no Qt6

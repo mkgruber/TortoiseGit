@@ -1,21 +1,32 @@
-# Installing TortoiseGit for Linux (Phase 1 port)
+# Installing TortoiseGit for Linux (cross-platform port)
 
-This guide covers the **Phase 1** cross-platform port of TortoiseGit on
-Linux: the shell integration for GNOME Files (Nautilus), Nemo and KDE
-Dolphin, plus the application menu entry.  The Phase 1 port is intentionally
-lean and honest about what it does:
+This guide covers the cross-platform port of TortoiseGit on Linux: the
+shell integration for GNOME Files (Nautilus), Nemo and KDE Dolphin, the
+`tortoisegit` Qt application, the `tgit` CLI, the satellite tools and the
+UI translations.  As of the **v0.2.0** release the release packages ship
+the complete product:
 
-* The context menus offer the five Phase 1 commands — **About, Commit, Show
-  Log, Sync, Settings** — for folders and files inside a git worktree.
+* The context menus offer the TortoiseGit commands — About, Commit, Show
+  Log, Sync, Switch/Checkout, Merge, Rebase, Revert, Cleanup, Resolve,
+  Tag, Stash, Rename, Ignore, Export, Settings, plus Clone outside
+  worktrees — for folders and files inside a git worktree.
 * They work exactly like the Windows Explorer integration: the file manager
   extension only *launches* the `tortoisegit` application; all git work is
   done by the app (which calls `git` itself).
+* The satellite tools ship in the same package: `tortoiseudiff` (unified
+  diff viewer), `tortoiseidiff` (image diff), `tortoiseblame` (blame
+  viewer) and `tortoisemerge` (3-way merge/conflict editor — usable as a
+  `git mergetool`, see section 2.4).
+* The status cache daemon `tgitcached` + its `tgitcache` CLI answer
+  status queries in milliseconds (optional systemd user unit included);
+  the Nautilus/Nemo integration uses it to draw per-file status emblems.
+* The UI ships translated into German, Spanish, French and Russian
+  (see section 2.5).
 * If the `tortoisegit` application is not installed, the integration degrades
   gracefully: Nautilus shows the entries disabled, Dolphin reports that the
   app is missing when you click one.
-* **Not in Phase 1:** overlay/status icons, the background status cache
-  daemon, diff/blame/merge tools, translations of the menu entries, and
-  AppImage/Flatpak bundles.
+* **Not yet in the port:** AppImage/Flatpak bundles, and packages for
+  distributions outside the supported matrix (see section 2.0).
 
 ## 1. Prerequisites
 
@@ -40,21 +51,23 @@ Check the Nautilus bindings (Debian/Ubuntu example):
 The easiest path: download the package built for your distribution from
 the GitHub **Releases** page of the port and install it with your
 package manager.  Each package installs the **whole product** in one go —
-the `tortoisegit` Qt app, the `tgit` CLI, `libtgitcore`, and the complete
-shell integration (Nautilus/Nemo extension, Dolphin servicemenu, menu
-helper, application entry, icon) — with all dependencies resolved
+the `tortoisegit` Qt app, the `tgit` CLI, `libtgitcore`, the satellite
+tools (`tortoiseudiff`, `tortoiseidiff`, `tortoiseblame`, `tortoisemerge`),
+the status cache (`tgitcache`/`tgitcached`), the UI translations, and the
+complete shell integration (Nautilus/Nemo extension, Dolphin servicemenu,
+menu helper, application entry, icon) — with all dependencies resolved
 automatically; nothing else to build or copy.
 
 | Distribution | Release asset | Install |
 |---|---|---|
-| Debian 12 (bookworm) | `tortoisegit-0.1.0-debian12_amd64.deb` | `sudo apt install ./tortoisegit-0.1.0-debian12_amd64.deb` |
-| Debian 13 (trixie) | `tortoisegit-0.1.0-debian13_amd64.deb` | `sudo apt install ./tortoisegit-0.1.0-debian13_amd64.deb` |
-| Ubuntu 22.04 LTS | `tortoisegit-0.1.0-ubuntu22.04_amd64.deb` | `sudo apt install ./tortoisegit-0.1.0-ubuntu22.04_amd64.deb` |
-| Ubuntu 24.04 LTS | `tortoisegit-0.1.0-ubuntu24.04_amd64.deb` | `sudo apt install ./tortoisegit-0.1.0-ubuntu24.04_amd64.deb` |
-| Fedora 43 | `tortoisegit-0.1.0-fedora43.x86_64.rpm` | `sudo dnf install tortoisegit-0.1.0-fedora43.x86_64.rpm` |
-| Other / from source | `tortoisegit-0.1.0.tar.gz` | source pack of `port/` + docs; build as in section 2.1 and the `port/` component READMEs |
+| Debian 12 (bookworm) | `tortoisegit-0.2.0-debian12_amd64.deb` | `sudo apt install ./tortoisegit-0.2.0-debian12_amd64.deb` |
+| Debian 13 (trixie) | `tortoisegit-0.2.0-debian13_amd64.deb` | `sudo apt install ./tortoisegit-0.2.0-debian13_amd64.deb` |
+| Ubuntu 22.04 LTS | `tortoisegit-0.2.0-ubuntu22.04_amd64.deb` | `sudo apt install ./tortoisegit-0.2.0-ubuntu22.04_amd64.deb` |
+| Ubuntu 24.04 LTS | `tortoisegit-0.2.0-ubuntu24.04_amd64.deb` | `sudo apt install ./tortoisegit-0.2.0-ubuntu24.04_amd64.deb` |
+| Fedora 43 | `tortoisegit-0.2.0-fedora43.x86_64.rpm` | `sudo dnf install tortoisegit-0.2.0-fedora43.x86_64.rpm` |
+| Other / from source | `tortoisegit-0.2.0.tar.gz` | source pack of `port/` + docs; build as in section 2.1 and the `port/` component READMEs |
 
-(Replace `0.1.0` with the version of the release you are installing.)
+(Replace `0.2.0` with the version of the release you are installing.)
 
 Notes:
 
@@ -73,20 +86,46 @@ Notes:
 * Removal: `sudo apt remove tortoisegit` / `sudo dnf remove tortoisegit`
   (config files with `apt purge tortoisegit`).
 
+**What's in the package** (every binary in the `tortoisegit` package,
+v0.2.0):
+
+| Binary / artifact | Role |
+|---|---|
+| `tortoisegit` | the Qt 6 GUI application (TortoiseProc replacement); every context-menu command launches it |
+| `tgit` | command line interface built on `libtgitcore` (libgit2) |
+| `libtgitcore.so.0` | the core library (`tgit` and the cache link it) |
+| `tortoiseudiff` | unified diff viewer for `.diff`/`.patch` files or stdin (TortoiseUDiff replacement) |
+| `tortoiseidiff` | side-by-side image comparison (TortoiseIDiff replacement) |
+| `tortoiseblame` | git blame viewer (TortoiseGitBlame replacement) |
+| `tortoisemerge` | 3-way merge/conflict editor (TortoiseMerge replacement), usable as a `git mergetool` — see section 2.4 |
+| `tgitcache` | status cache CLI: `register`/`status`/`list`/`unregister`/`stop`; starts the daemon on demand |
+| `tgitcached` | the status cache daemon (unix socket + inotify + libgit2); optional systemd user unit shipped at `/usr/share/systemd/user/tgitcached.service` |
+| `tortoisegit_<lang>.qm` + `qtbase_<lang>.qm` | UI translations (de/es/fr/ru) in `share/tortoisegit/translations/` — see section 2.5 |
+| shell integration files | Nautilus/Nemo extension, Dolphin servicemenus, `tortoisegit-menu.sh`, desktop entry, app icon, `tgit-*` overlay emblems |
+
 **What the package installs** (the system-wide layout, identical to an
 `install.sh --system --prefix /usr` install plus the built binaries):
 
 ```
 /usr/bin/tortoisegit
 /usr/bin/tgit
+/usr/bin/tortoiseudiff
+/usr/bin/tortoiseidiff
+/usr/bin/tortoiseblame
+/usr/bin/tortoisemerge
+/usr/bin/tgitcache
+/usr/bin/tgitcached
 /usr/bin/tortoisegit-menu.sh
-/usr/lib/<triplet-or-lib64>/libtgitcore.so.0[.1.0]
+/usr/lib/<triplet-or-lib64>/libtgitcore.so.0[.2.0]
+/usr/share/tortoisegit/translations/tortoisegit_<lang>.qm   (+ qtbase_<lang>.qm)
+/usr/share/systemd/user/tgitcached.service
 /usr/share/nautilus-python/extensions/tortoisegit_nautilus.py
 /usr/share/nemo-python/extensions/tortoisegit_nautilus.py
 /usr/share/kio/servicemenus/org.tortoisegit.servicemenu.desktop      (KDE Plasma 6)
 /usr/share/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop   (Dolphin >= 20.04)
 /usr/share/applications/tortoisegit.desktop
 /usr/share/icons/hicolor/256x256/apps/tortoisegit.png
+/usr/share/icons/hicolor/scalable/emblems/tgit-*.svg   (overlay status emblems)
 ```
 
 **Troubleshooting package installs:**
@@ -147,6 +186,73 @@ If you prefer to place files yourself:
   `port/packaging/icons/hicolor/256x256/apps/tortoisegit.png` to
   `~/.local/share/icons/hicolor/256x256/apps/`.
 
+### 2.4 Using `tortoisemerge` as your git mergetool
+
+The packaged `tortoisemerge` speaks exactly the protocol `git mergetool`
+expects (details, semantics and the 2-way mode: `port/merge/README.md`).
+Register it once per repository (or `--global`):
+
+```bash
+git config merge.tool tortoisemerge
+git config mergetool.tortoisemerge.cmd \
+  'tortoisemerge --base "$BASE" --mine "$LOCAL" --theirs "$REMOTE" --merged "$MERGED"'
+git config mergetool.tortoisemerge.trustExitCode true
+```
+
+With `trustExitCode=true`, git checks the exit code: `0` (resolution
+saved) marks the conflict resolved, `1` (aborted without saving) keeps it
+unresolved.  A conflicting `git merge` (or `git mergetool` on an existing
+conflict) then opens the 4-pane editor; resolve each conflict with the
+toolbar buttons or by hand, then **Save** and close.
+
+> **Caution:** saving is permitted even while conflict markers remain in
+> the text — and with `trustExitCode=true`, git then treats the conflict as
+> resolved and stages the file *with the markers still in it*.  Resolve or
+> remove every conflict block (the status bar counts them) before saving,
+> or re-run `git mergetool` afterwards.
+
+### 2.5 Languages (UI translations)
+
+The package ships the UI translations compiled from the port's own
+catalogues — currently **German (de), Spanish (es), French (fr) and
+Russian (ru)** — plus Qt's own translated standard dialogs (`qtbase_*.qm`)
+when the distribution provides them.  They install to
+`/usr/share/tortoisegit/translations/`, which is inside the default
+`$XDG_DATA_DIRS` search path: the app's language picker (settings dialog,
+General tab) discovers them there without any configuration.
+
+Select the language in the `tortoisegit` settings dialog — the choice is
+stored in the `tortoisegit.language` git config key; pick "System default"
+to follow the desktop locale.  The language is applied after restarting
+the app.  More languages are one-line additions to the port's i18n
+pipeline (see `port/translations/README.md`).
+
+### 2.6 Upgrading from 0.1.0
+
+v0.2.0 is a drop-in upgrade of the v0.1.0 package — the same single
+`tortoisegit` package, the same paths:
+
+```bash
+sudo apt install ./tortoisegit-0.2.0-<distro>_amd64.deb   # replaces 0.1.0
+sudo dnf install tortoisegit-0.2.0-fedora43.x86_64.rpm
+```
+
+* No configuration or data migration is involved: the app's settings
+  stay where they were; the shell integration files keep their paths.
+* The upgrade adds the new binaries (`tortoiseudiff`, `tortoiseidiff`,
+  `tortoiseblame`, `tortoisemerge`, `tgitcache`, `tgitcached`), the
+  translations and the optional `tgitcached` systemd user unit on top of
+  the 0.1.0 contents; nothing from 0.1.0 is removed.
+* The cache daemon needs no setup: `tgitcache` starts it on demand.
+  For an always-on daemon, opt in once:
+
+  ```bash
+  systemctl --user daemon-reload
+  systemctl --user enable --now tgitcached.service
+  ```
+* Downgrade note: a plain `apt install ./tortoisegit-0.1.0-….deb` /
+  `dnf downgrade` restores 0.1.0 (the new binaries disappear with it).
+
 ## 3. Verifying that it works
 
 ### 3.1 Nautilus (GNOME Files)
@@ -154,39 +260,49 @@ If you prefer to place files yourself:
 1. Restart Files so the new extension is loaded: `nautilus -q` (or log out
    and back in).
 2. Open any **git worktree** folder (or a subfolder, or select a file in it).
-3. Right-click.  You should see a **TortoiseGit** entry with the five
+3. Right-click.  You should see a **TortoiseGit** entry with the
    commands:
 
    ```
    TortoiseGit >
-     About
      Commit...
      Show Log...
      Sync...
+     Switch/Checkout...
+     Merge...
+     Rebase...
+     Revert...
+     Cleanup
+     Resolve...
+     Tag...
+     Stash...
+     Rename...
+     Ignore...
+     Export...
      Settings...
+     About
    ```
 
 4. Right-clicking an empty area of a worktree folder shows the same submenu
-   (background menu).
+   (background menu); a folder that is **not** inside a git worktree offers
+   **Clone...** instead.
 5. Click **Commit...**: the `tortoisegit` application opens with the commit
    dialog for that worktree — i.e. it was launched as
    `tortoisegit --command commit --path <worktree>`.
-6. Right-click in a folder that is **not** inside a git worktree: no
-   TortoiseGit entry appears (this mirrors TortoiseShell on Windows, which
-   only shows entries inside working copies).
-7. If the app is missing: the entries are visible but greyed out.
+6. If the app is missing: the entries are visible but greyed out.
 
 ### 3.2 Dolphin (KDE)
 
 1. Restart Dolphin (or run `kbuildsycoca5` / `kbuildsycoca6`, then restart).
 2. Right-click any directory.  In the **Actions** area (or at the top level,
    thanks to `X-KDE-Priority=TopLevel`) you find the **TortoiseGit** submenu
-   with the five commands.
+   with the same commands.
 3. Note the difference to Nautilus: KDE servicemenus are static XDG entries,
    so the submenu appears for **every** directory.  The worktree check runs
    at click time: for directories outside a git worktree you get a
    notification ("No git worktree found among the selected paths") and
-   nothing is launched.
+   nothing is launched (**Clone...** is the exception: it needs no
+   worktree and opens the clone dialog with the clicked folder).
 4. Click **Commit...** inside a worktree: the app opens its commit dialog.
    You can also select several directories at once — the helper launches the
    app once per distinct worktree among them.
@@ -198,6 +314,17 @@ If you prefer to place files yourself:
 
     # what a menu click runs, end to end (Dolphin path)
     ~/.local/bin/tortoisegit-menu.sh commit ~/myrepo
+
+    # the packaged binaries answer --version with the release version
+    tortoisegit --version && tgit --version
+    tortoisemerge --version && tgitcache --version
+
+    # the status cache daemon answers queries (auto-starts on demand)
+    tgitcache register ~/myrepo && tgitcache status ~/myrepo
+
+    # the tools are on PATH (translations live in
+    # /usr/share/tortoisegit/translations/)
+    command -v tortoiseudiff tortoiseidiff tortoiseblame
 
 ## 4. Troubleshooting
 
@@ -252,9 +379,8 @@ same directories are untouched.
 
 ## 6. What is next (roadmap)
 
-Phase 2 of the port adds: the status cache daemon (inotify + libgit2),
-overlay/status icons (Nautilus emblem API), the satellite tools
-(TortoiseMerge/Blame/UDiff as Qt apps), DBus IPC between shell and app,
-i18n reusing `Languages/*.po`, packaging for further distributions
-(e.g. openSUSE once Qt6 development files are available there — see
-`port/packaging/README.md`), and AppImage/Flatpak bundles.
+Ahead of the port: AppImage/Flatpak bundles, packaging for further
+distributions (e.g. openSUSE once Qt6 development files are available
+there — see `port/packaging/README.md`), more translation languages
+(see section 2.5), and continued Windows/macOS CI builds of the Qt app
+and core.

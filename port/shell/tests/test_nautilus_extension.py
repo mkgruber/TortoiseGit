@@ -221,7 +221,7 @@ class TestModuleContract:
         assert [c for c, _ in extension.COMMANDS] == EXPECTED_COMMANDS
 
     def test_module_version(self, extension):
-        assert extension.__version__ == "0.1.0"
+        assert extension.__version__ == "0.2.0"
 
 
 class TestWaveBMenu:

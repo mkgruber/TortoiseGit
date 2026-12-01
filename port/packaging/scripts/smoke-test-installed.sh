@@ -8,13 +8,20 @@
 # verifies that installing it yields a working product end to end:
 #
 #   1. the package is registered and its version is consistent across
-#      package metadata, the tortoisegit app, the tgit CLI and the menu
-#      helper,
+#      package metadata, the tortoisegit app, the tgit CLI, the satellite
+#      tools (tortoiseudiff/idiff/blame/merge), the cache daemon + CLI and
+#      the menu helper,
 #   2. tortoisegit runs headless (offscreen Qt platform) and reports its
 #      version,
 #   3. tgit exercises libgit2 (libtgitcore) on a real temporary git repo,
-#   4. every shell-integration file is present at its install path and the
-#      desktop entry passes desktop-file-validate.
+#   4. the satellite tools are on PATH, run headless and agree on the
+#      version; tortoisemerge --help exits 0,
+#   5. tgitcache answers queries from the cache daemon (register/status/
+#      list on a temporary git repo, then unregister/stop),
+#   6. every shell-integration file is present at its install path, the
+#      desktop entry passes desktop-file-validate, the translation
+#      artifacts are installed at the section-B2 location, and the
+#      optional tgitcached systemd user unit is shipped.
 #
 # Usage: smoke-test-installed.sh [expected-version]
 #
@@ -86,7 +93,63 @@ case $status_out in
 esac
 pass "tgit status on a fresh git worktree (libgit2 via libtgitcore)"
 
-# --- 4. integration files at their install paths ----------------------------
+# --- 4. the satellite tools are installed and agree on the version ---------
+for tool in tortoiseudiff tortoiseidiff tortoiseblame tortoisemerge; do
+    [ -x "/usr/bin/$tool" ] || fail "/usr/bin/$tool is missing or not executable"
+    QT_QPA_PLATFORM=offscreen "/usr/bin/$tool" --help >/dev/null 2>&1 \
+        || fail "'$tool --help' did not exit 0"
+    tool_out=$(QT_QPA_PLATFORM=offscreen "/usr/bin/$tool" --version)
+    [ "$tool_out" = "$tool $ver" ] \
+        || fail "unexpected '$tool --version' output: '$tool_out' (expected '$tool $ver')"
+done
+pass "tortoiseudiff/tortoiseidiff/tortoiseblame/tortoisemerge on PATH, --help exit 0"
+pass "satellite tools --version all report $ver (version agreement)"
+
+# The status cache: CLI + daemon binaries, versions, and the binding
+# query contract (ROADMAP-PHASE2.md section 5.2) end to end on a temp repo.
+for tool in tgitcache tgitcached; do
+    [ -x "/usr/bin/$tool" ] || fail "/usr/bin/$tool is missing or not executable"
+    tool_out=$("/usr/bin/$tool" --version)
+    [ "$tool_out" = "$tool $ver" ] \
+        || fail "unexpected '$tool --version' output: '$tool_out' (expected '$tool $ver')"
+done
+pass "tgitcache/tgitcached on PATH, --version reports $ver"
+
+cache_repo=$(mktemp -d "${TMPDIR:-/tmp}/tgitcache-smoke.XXXXXX")
+trap 'rm -rf -- "$repo" "$cache_repo"' EXIT HUP INT TERM
+git -C "$cache_repo" init -q --initial-branch=trunk
+git -C "$cache_repo" -c user.name='tgit smoke test' -c user.email=smoke@example.invalid \
+    commit -q --allow-empty -m 'tgitcache smoke base commit'
+echo cached > "$cache_repo/cached-file.txt"
+/usr/bin/tgitcache register "$cache_repo" \
+    || fail "'tgitcache register' did not exit 0"
+cache_status=$(/usr/bin/tgitcache status "$cache_repo") \
+    || fail "'tgitcache status' did not exit 0 (daemon auto-start failed?)"
+case $cache_status in
+    \[*\]) ;;
+    *) fail "'tgitcache status' did not answer a JSON array; output was: $cache_status" ;;
+esac
+case $cache_status in
+    *cached-file.txt*) ;;
+    *) fail "'tgitcache status' does not list the untracked file; output was: $cache_status" ;;
+esac
+cache_list=$(/usr/bin/tgitcache list) \
+    || fail "'tgitcache list' did not exit 0"
+case $cache_list in
+    *"$cache_repo"*) ;;
+    *) fail "'tgitcache list' does not list the registered temp repo; output was: $cache_list" ;;
+esac
+pass "tgitcache register/status/list on a temp repo (auto-started daemon)"
+
+# Leave the system as we found it: the daemon gets no worktrees -> it is
+# stopped; the persistent registry drops our temp repo.
+/usr/bin/tgitcache unregister "$cache_repo" \
+    || fail "'tgitcache unregister' did not exit 0"
+/usr/bin/tgitcache stop || fail "'tgitcache stop' did not exit 0"
+rm -rf -- "$cache_repo"
+pass "tgitcache unregister/stop (daemon shut down cleanly)"
+
+# --- 5. integration files at their install paths ----------------------------
 for f in \
     /usr/bin/tortoisegit-menu.sh \
     /usr/share/nautilus-python/extensions/tortoisegit_nautilus.py \
@@ -94,11 +157,30 @@ for f in \
     /usr/share/kio/servicemenus/org.tortoisegit.servicemenu.desktop \
     /usr/share/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop \
     /usr/share/applications/tortoisegit.desktop \
-    /usr/share/icons/hicolor/256x256/apps/tortoisegit.png
+    /usr/share/icons/hicolor/256x256/apps/tortoisegit.png \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-normal.svg \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-modified.svg \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-added.svg \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-deleted.svg \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-conflicted.svg \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-untracked.svg \
+    /usr/share/icons/hicolor/scalable/emblems/tgit-repo-root.svg \
+    /usr/share/systemd/user/tgitcached.service
 do
     [ -f "$f" ] || fail "installed integration file missing: $f"
 done
-pass "all shell-integration files present at their install paths"
+pass "all shell-integration files present at their install paths (incl. the tgit-* emblems and the systemd user unit)"
+
+# Translations (section B2 contract): every language of the starting set
+# must be installed where the app's language picker discovers them; Qt's
+# own qtbase copies ride along when the build distro had them.
+translations_dir=/usr/share/tortoisegit/translations
+for lang in de es fr ru; do
+    [ -s "$translations_dir/tortoisegit_$lang.qm" ] \
+        || fail "app translation missing: $translations_dir/tortoisegit_$lang.qm"
+done
+qm_count=$(find "$translations_dir" -type f -name '*.qm' -print | wc -l)
+pass "$qm_count .qm files installed under $translations_dir (incl. qtbase copies)"
 
 lib=$(find /usr/lib /usr/lib64 -name 'libtgitcore.so.0*' -print 2>/dev/null | sed -n '1p')
 [ -n "$lib" ] || fail "libtgitcore.so.0* not found under /usr/lib or /usr/lib64"

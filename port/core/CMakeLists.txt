@@ -10,7 +10,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(tgitcore
-	VERSION 0.1.0
+	VERSION 0.2.0
 	DESCRIPTION "TortoiseGit cross-platform core library (libgit2 + git-CLI wrappers)"
 	LANGUAGES C CXX)
 

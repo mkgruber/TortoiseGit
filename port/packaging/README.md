@@ -20,8 +20,8 @@ lives in `docs/port/INSTALL-LINUX.md`.
 | `install.sh` / `uninstall.sh` | POSIX shell, `set -eu`, shellcheck-clean user-level (or `--system`/`--prefix`) install of the shell integration. The package build reuses `install.sh --system` so the packaged layout and the manual layout can never diverge. |
 | `tortoisegit.desktop` | application menu entry (`Exec=tortoisegit --command about`, `Categories=Development;RevisionControl;`). Passes `desktop-file-validate`. |
 | `icons/hicolor/256x256/apps/tortoisegit.png` | the real TortoiseGit application icon, extracted from `src/Resources/Tortoise.ico` with `tools/extract-icon.py` (GPL-2.0, same project). |
-| `scripts/lib.sh` | shared helpers for the build scripts: repo-root resolution, single-source-of-truth version parsing from the CMake projects, work-dir setup, and `tgit_build_and_stage` (build `port/core` + `port/app`, stage the whole product into a DESTDIR tree). |
-| `scripts/smoke-test-installed.sh` | post-install smoke test run by CI inside every build container *before* the package is uploaded: package metadata ↔ binary version consistency, `tortoisegit --version` (offscreen Qt), `tgit status` on a fresh git worktree (libgit2 via libtgitcore), every integration file at its install path, `desktop-file-validate`, extension byte-compile, ldconfig registration. |
+| `scripts/lib.sh` | shared helpers for the build scripts: repo-root resolution, single-source-of-truth version parsing from **all seven packaged component CMake projects** (they must agree), work-dir setup, and `tgit_build_and_stage` (build `port/{core,app,udiff,idiff,blame,merge,cache,translations}`, stage the whole product into a DESTDIR tree). |
+| `scripts/smoke-test-installed.sh` | post-install smoke test run by CI inside every build container *before* the package is uploaded: package metadata ↔ binary version consistency (incl. every satellite tool and the cache CLI/daemon), `tortoisegit --version` (offscreen Qt), `tgit status` on a fresh git worktree (libgit2 via libtgitcore), `tortoise{udiff,idiff,blame,merge}` on PATH + `--help` exit 0 + `--version` agreement, `tgitcache register/status/list/unregister/stop` on a temp repo (auto-started daemon), the `.qm` translations at the §B2 install location, every integration file at its install path, `desktop-file-validate`, extension byte-compile, ldconfig registration. |
 | `deb/control.template` + `deb/build-deb.sh` | Debian package metadata and the build script (plain `dpkg-deb`, no debhelper needed). |
 | `rpm/tortoisegit.spec.in` + `rpm/build-rpm.sh` | RPM spec and the build script (`rpmbuild -bb` over the staged tree). |
 | `src/build-source-tarball.sh` | source pack via `git archive` of `HEAD` (`port/` + `docs/` + the shared port documents, LICENSE), verified to contain the port tree and to not contain `src/`. |
@@ -29,10 +29,14 @@ lives in `docs/port/INSTALL-LINUX.md`.
 ## Design decisions
 
 **One product, one package.** Each distro gets a single `tortoisegit`
-package containing the Qt app, the `tgit` CLI, `libtgitcore.so.0`, and
-the complete shell integration — the fewest moving parts that install
-cleanly (a `-core` split would only add cross-package version
-constraints with no benefit in Phase 1).
+package containing the complete v0.2.0 binary set — the Qt app
+(`tortoisegit`), the `tgit` CLI, `libtgitcore.so.0`, the satellite tools
+(`tortoiseudiff`, `tortoiseidiff`, `tortoiseblame`, `tortoisemerge`), the
+status cache (`tgitcache` CLI + `tgitcached` daemon with its optional
+systemd user unit), the `.qm` translations (de/es/fr/ru + Qt's own qtbase
+copies where the distro ships them), and the complete shell integration —
+the fewest moving parts that install cleanly (a `-core` split would only
+add cross-package version constraints with no benefit).
 
 **Built per distro, deps computed per distro.** Every package is built
 inside a container of the target distro, so the binaries and the
@@ -57,33 +61,45 @@ directories, so the `.deb` ships no `postinst`.  The `.rpm` only has the
 classic `%post/%postun` ldconfig scriptlets for `libtgitcore.so.0`.
 
 **Staging is the single source of truth.** Both build scripts stage the
-identical tree (`tgit_build_and_stage`): `cmake --install` of both CMake
-projects plus `install.sh --system --prefix <staging>/usr`, then prune
-development-only files (headers, the unversioned `libtgitcore.so`
-symlink, the static archive, any generated `mimeinfo.cache`).  The
-packaging build passes `-DBUILD_SHARED_LIBS=ON` so `libtgitcore` is the
-versioned shared library the CMake project describes (`VERSION`/
-`SOVERSION` are set on the target); the default (static) build of
-`port/core` is not affected.
+identical tree (`tgit_build_and_stage`): `cmake --install` of all eight
+component projects (`port/core`, `port/app`, `port/{udiff,idiff,blame,merge}`,
+`port/cache`, `port/translations`), the optional `tgitcached` systemd user
+unit (`/usr/share/systemd/user/`, no scriptlets — the CLI auto-starts the
+daemon), then `install.sh --system --prefix <staging>/usr`, then prune
+development-only files (headers, the unversioned `libtgitcore.so` symlink,
+static archives, any generated `mimeinfo.cache`/`icon-theme.cache`).  The
+packaging build passes `-DBUILD_SHARED_LIBS=ON` to `port/core` so
+`libtgitcore` is the versioned shared library the CMake project describes
+(`VERSION`/`SOVERSION` are set on the target) and `tgit` links it
+dynamically; the default (static) build of `port/core` is not affected.
+`port/cache` builds `port/core` from the same checkout as a subproject
+(used as-is) with its default static helper library: `tgitcache` and
+`tgitcached` statically embed it (a shared helper would be an unversioned
+`libtgitcache.so` that no package ships), so their staged artifacts are
+just the two binaries.
 
-**Version.** 0.1.0 (Phase 1) — parsed from the `project()` versions of
-`port/core` and `port/app` (they must agree) so the CMake projects stay
-the single source of truth; the smoke test asserts the package metadata,
-`tortoisegit --version`, `tgit --version` and `tortoisegit-menu.sh
---version` all report it.  (The version literal also lives in
-`tortoisegit-menu.sh` and the Nautilus extension; the smoke test catches
-drift at package time.)
+**Version.** 0.2.0 — parsed from the `project()` versions of all seven
+packaged component CMake projects, `port/{core,app,udiff,idiff,blame,merge,cache}`
+(they must agree — the packaging aborts on the first disagreement, and a
+dedicated CI step reports the agreement before every build).  The smoke
+test additionally asserts that `--version` of every shipped binary —
+`tortoisegit`, `tgit`, `tortoiseudiff`, `tortoiseidiff`, `tortoiseblame`,
+`tortoisemerge`, `tgitcache`, `tgitcached`, `tortoisegit-menu.sh` — reports
+exactly the package version.  (`port/translations` keeps its own artifact-
+pipeline version and is not part of the agreement set.)  The version
+literal also lives in `tortoisegit-menu.sh` and the Nautilus extension;
+the smoke test catches drift at package time.
 
 ## Distro matrix and release asset names
 
 | Target | Build image | Asset name |
 |---|---|---|
-| Debian 12 (bookworm) | `debian:12` | `tortoisegit-0.1.0-debian12_amd64.deb` |
-| Debian 13 (trixie) | `debian:13` | `tortoisegit-0.1.0-debian13_amd64.deb` |
-| Ubuntu 22.04 LTS | `ubuntu:22.04` | `tortoisegit-0.1.0-ubuntu22.04_amd64.deb` |
-| Ubuntu 24.04 LTS | `ubuntu:24.04` | `tortoisegit-0.1.0-ubuntu24.04_amd64.deb` |
-| Fedora 43 | `fedora:43` | `tortoisegit-0.1.0-fedora43.x86_64.rpm` |
-| Source pack | repo `HEAD` | `tortoisegit-0.1.0.tar.gz` |
+| Debian 12 (bookworm) | `debian:12` | `tortoisegit-0.2.0-debian12_amd64.deb` |
+| Debian 13 (trixie) | `debian:13` | `tortoisegit-0.2.0-debian13_amd64.deb` |
+| Ubuntu 22.04 LTS | `ubuntu:22.04` | `tortoisegit-0.2.0-ubuntu22.04_amd64.deb` |
+| Ubuntu 24.04 LTS | `ubuntu:24.04` | `tortoisegit-0.2.0-ubuntu24.04_amd64.deb` |
+| Fedora 43 | `fedora:43` | `tortoisegit-0.2.0-fedora43.x86_64.rpm` |
+| Source pack | repo `HEAD` | `tortoisegit-0.2.0.tar.gz` |
 
 **openSUSE Leap 15 — documented skip (TASK-RELEASE.md allows skipping
 Leap only with a documented reason).**  Leap 15.6 ships Qt 6 *runtime*
@@ -101,7 +117,9 @@ publishes Qt6 devel files for it.
 ## CI: `.github/workflows/port-release-packages.yml`
 
 Triggers: **release published** and **workflow_dispatch**.  Per distro
-(in a `container:` of that distro): install build deps → build →
+(in a `container:` of that distro): install build deps → **version
+agreement step** (all seven packaged components must report the same
+version, via `tgit_port_version` in `scripts/lib.sh`) → build →
 package → **install the package and run
 `scripts/smoke-test-installed.sh`** → upload as a workflow artifact.
 A final `publish-to-release` job (release trigger only) downloads all
@@ -145,7 +163,9 @@ gate CI applies.
 
 ## Roadmap
 
-Phase 2: further distributions (openSUSE once Qt6 devel files are
+Further work: more distributions (openSUSE once Qt6 devel files are
 published for it), AppImage / Flatpak bundling of the Qt app, a complete
 themed icon set (16-48 px menu icons, overlay icons via the Nautilus
-emblem API), and `Languages/*.po` reuse.
+emblem API), and more translation languages (the `Languages/*.po` reuse
+pipeline is in place — de/es/fr/ru ship today; adding a language is a
+one-line CMake change, see `port/translations/README.md`).

@@ -83,7 +83,7 @@ import sys
 import time
 import urllib.parse
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 #: Name of the GUI application binary (CLI contract, PORTING.md section 5).
 APP_BINARY = "tortoisegit"
