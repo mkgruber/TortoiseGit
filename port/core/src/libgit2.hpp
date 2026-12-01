@@ -109,20 +109,19 @@ inline std::string oid_to_str(const git_oid* oid)
 	return hex;
 }
 
-// --- libgit2 1.9 compatibility -------------------------------------------
-// libgit2 1.9 renamed the remaining `oid` fields/parameters to `id`
-// (reflog entry accessors, index entry struct). The old spellings only
-// exist as deprecated declarations there (which would trip -Wall);
-// older versions only have the old ones. Pick per version so the port
-// builds warning-free from libgit2 1.3 (Ubuntu 22.04) through 1.9+.
-#if LIBGIT2_VER_MAJOR > 1 || (LIBGIT2_VER_MAJOR == 1 && LIBGIT2_VER_MINOR >= 9)
-inline const git_oid* reflog_entry_old_id(const git_reflog_entry* entry) { return git_reflog_entry_id_old(entry); }
-inline const git_oid* reflog_entry_new_id(const git_reflog_entry* entry) { return git_reflog_entry_id_new(entry); }
-inline const git_oid* index_entry_id(const git_index_entry* entry) { return &entry->id; }
-#else
+// --- libgit2 reflog/index field-name compatibility -------------------------
+// libgit2 1.8 renamed the `id` fields to `oid` (git_reflog_entry_id_old/new,
+// git_index_entry.id) and 1.9 renamed them back. Every other supported
+// version — 1.1 through 1.7 and 1.9+ — uses the `id` spellings, so select
+// the `oid` aliases for libgit2 1.8.x ONLY.
+#if LIBGIT2_VER_MAJOR == 1 && LIBGIT2_VER_MINOR == 8
 inline const git_oid* reflog_entry_old_id(const git_reflog_entry* entry) { return git_reflog_entry_oid_old(entry); }
 inline const git_oid* reflog_entry_new_id(const git_reflog_entry* entry) { return git_reflog_entry_oid_new(entry); }
 inline const git_oid* index_entry_id(const git_index_entry* entry) { return &entry->oid; }
+#else
+inline const git_oid* reflog_entry_old_id(const git_reflog_entry* entry) { return git_reflog_entry_id_old(entry); }
+inline const git_oid* reflog_entry_new_id(const git_reflog_entry* entry) { return git_reflog_entry_id_new(entry); }
+inline const git_oid* index_entry_id(const git_index_entry* entry) { return &entry->id; }
 #endif
 
 } // namespace tgitcore::detail

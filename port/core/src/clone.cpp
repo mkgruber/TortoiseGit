@@ -43,6 +43,21 @@ Result<std::string> clone_local(const std::string& url_in, const std::string& pa
 {
 	if (url_in.empty() || path.empty())
 		return Error::invalidArgument("empty url or path");
+
+	// libgit2 does not support shallow fetches on the local transport on any
+	// version ("shallow fetch is not supported by the local transport"), and
+	// git_fetch_options.depth does not even exist before libgit2 1.8. Route
+	// depth-restricted clones through the git CLI instead, which honors
+	// --depth for file:// URLs and warns+ignores it for plain local paths
+	// (same behavior as upstream TortoiseGit, which always clones via git.exe).
+	if (options.depth > 0)
+	{
+		Result<ProcessResult> proc = clone_via_cli(url_in, path, options);
+		if (!proc)
+			return proc.error();
+		return path;
+	}
+
 	detail::ensure_libgit2();
 
 	std::string url = url_in;
@@ -79,8 +94,6 @@ Result<std::string> clone_local(const std::string& url_in, const std::string& pa
 	git_clone_options clone_opts = GIT_CLONE_OPTIONS_INIT;
 	if (!options.branch.empty())
 		clone_opts.checkout_branch = options.branch.c_str();
-	if (options.depth > 0)
-		clone_opts.fetch_opts.depth = static_cast<unsigned>(options.depth);
 
 	git_repository* cloned_raw = nullptr;
 	int rc = 0;
