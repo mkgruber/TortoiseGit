@@ -1,7 +1,7 @@
 ﻿// TortoiseGit- a Windows shell extension for easy version control
 
 // Copyright (C) 2026 - TortoiseGit
-// Copyright (C) 2021-2023 - TortoiseSVN
+// Copyright (C) 2021-2023, 2026 - TortoiseSVN
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -19,8 +19,8 @@
 //
 #include "stdafx.h"
 #include "ExplorerCommand.h"
-
 #include "ShellExt.h"
+#include "GitAdminDir.h"
 
 CExplorerCommandEnum::CExplorerCommandEnum(const std::vector<Microsoft::WRL::ComPtr<CExplorerCommand>>& vec)
 	: m_vecCommands(vec)
@@ -170,30 +170,41 @@ HRESULT __stdcall CExplorerCommand::GetState(IShellItemArray * /*psiItemArray*/,
 	return S_OK;
 }
 
-HRESULT __stdcall CExplorerCommand::Invoke(IShellItemArray * /*psiItemArray*/, IBindCtx * /*pbc*/)
+HRESULT __stdcall CExplorerCommand::Invoke(IShellItemArray* psiItemArray, IBindCtx * /*pbc*/)
 {
 	CTraceToOutputDebugString::Instance()(__FUNCTION__ L": title: %s\n", m_title.c_str());
-	std::wstring cwdFolder;
-	if (m_paths.empty())
+
+	// The paths gathered earlier may be truncated by the shell (MultipleInvokePromptMinimum).
+	// If the array passed to Invoke has more items, use those instead.
+	std::vector<std::wstring> paths = m_paths;
+	DWORD count = 0;
+	if (psiItemArray && SUCCEEDED(psiItemArray->GetCount(&count)) && count > m_paths.size())
 	{
-		// use the users desktop path as the CWD
-		wchar_t desktopDir[MAX_PATH] = {0};
-		SHGetSpecialFolderPath(nullptr, desktopDir, CSIDL_DESKTOPDIRECTORY, TRUE);
-		cwdFolder = desktopDir;
-	}
-	else
-	{
-		cwdFolder = m_paths[0];
-		if (!PathIsDirectory(cwdFolder.c_str()))
+		std::vector<std::wstring> arrayPaths;
+		for (DWORD i = 0; i < count; ++i)
 		{
-			cwdFolder = cwdFolder.substr(0, cwdFolder.rfind('\\'));
+			Microsoft::WRL::ComPtr<IShellItem> item;
+			if (FAILED(psiItemArray->GetItemAt(i, &item)))
+				continue;
+			PWSTR name = nullptr;
+			if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &name)) && name)
+			{
+				if (!GitAdminDir::IsAdminDirPath(name))
+					arrayPaths.emplace_back(name);
+			}
+			CoTaskMemFree(name);
+		}
+		if (arrayPaths.size() > m_paths.size())
+		{
+			CTraceToOutputDebugString::Instance()(__FUNCTION__ L": using %zu paths from item array\n", arrayPaths.size());
+			paths = std::move(arrayPaths);
 		}
 	}
 
 	CRegStdString regDiffLater{ L"Software\\TortoiseGitMerge\\DiffLater", L"" };
 	CShellExt::InvokeCommand(m_cmd, m_appDir, m_uuidSource,
-							 GetForegroundWindow(), m_itemStates, m_itemStatesFolder, m_paths,
-							 m_paths.empty() ? L"" : m_paths[0],
+							 GetForegroundWindow(), m_itemStates, m_itemStatesFolder, paths,
+							 paths.empty() ? L"" : paths[0],
 							 regDiffLater, m_site);
 	return S_OK;
 }

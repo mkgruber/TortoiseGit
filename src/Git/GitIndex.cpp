@@ -360,43 +360,44 @@ int CGitIndexList::GetFileStatus(const CString& gitdir, const CString& path, git
 	return -1;
 }
 
-// This method is assumed to be called with m_SharedMutex locked.
-int CGitHeadFileList::GetPackRef(const CString &gitdir)
+static auto OpenFile(const CString& path)
 {
-	CString PackRef = g_AdminDirMap.GetAdminDirConcat(gitdir, L"packed-refs");
+	return CAutoFile(::CreateFile(path,
+								  GENERIC_READ,
+								  FILE_SHARE_READ | FILE_SHARE_DELETE | FILE_SHARE_WRITE,
+								  nullptr,
+								  OPEN_EXISTING,
+								  FILE_ATTRIBUTE_NORMAL,
+								  nullptr));
+}
 
-	__int64 mtime = 0, packsize = -1;
-	if (CGit::GetFileModifyTime(PackRef, &mtime, nullptr, &packsize))
-	{
-		//packed refs is not existed
-		this->m_PackRefFile.Empty();
-		this->m_PackRefMap.clear();
+static __int64 ReadModifyTime(HANDLE file, __int64& modifyTime)
+{
+	FILETIME ft;
+	if (!::GetFileTime(file, nullptr, nullptr, &ft))
+		return false;
+
+	modifyTime = static_cast<__int64>(ft.dwHighDateTime) << 32 | ft.dwLowDateTime;
+	return true;
+}
+
+int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const std::string_view headRef)
+{
+	ATLASSERT(m_Head.IsEmpty());
+
+	m_PackRefFile = g_AdminDirMap.GetAdminDirConcat(gitdir, L"packed-refs");
+
+	CAutoFile hfile = OpenFile(m_PackRefFile);
+
+	if (!hfile) // no need for packed-refs file to exist
 		return 0;
-	}
-	else if (mtime == m_LastModifyTimePackRef && packsize == m_LastFileSizePackRef)
-		return 0;
-	else
-	{
-		this->m_PackRefFile = PackRef;
-		this->m_LastModifyTimePackRef = mtime;
-		this->m_LastFileSizePackRef = packsize;
-	}
-
-	m_PackRefMap.clear();
-
-	CAutoFile hfile = CreateFile(PackRef,
-		GENERIC_READ,
-		FILE_SHARE_READ | FILE_SHARE_DELETE | FILE_SHARE_WRITE,
-		nullptr,
-		OPEN_EXISTING,
-		FILE_ATTRIBUTE_NORMAL,
-		nullptr);
-
-	if (!hfile)
-		return -1;
 
 	LARGE_INTEGER fileSize;
 	if (!::GetFileSizeEx(hfile, &fileSize) || fileSize.QuadPart >= INT_MAX)
+		return -1;
+	m_LastFileSizePackRef = fileSize.QuadPart;
+
+	if (!ReadModifyTime(hfile, m_LastModifyTimePackRef))
 		return -1;
 
 	DWORD size = 0;
@@ -410,8 +411,6 @@ int CGitHeadFileList::GetPackRef(const CString &gitdir)
 	if (size != fileSize.LowPart)
 		return -1;
 
-	CStringA hash;
-	CStringA ref;
 	for (DWORD i = 0; i < fileSize.LowPart;)
 	{
 		if (buff[i] == '#' || buff[i] == '^')
@@ -423,39 +422,43 @@ int CGitHeadFileList::GetPackRef(const CString &gitdir)
 					break;
 			}
 			++i;
+			continue;
 		}
 
-		if (i >= fileSize.LowPart)
-			break;
-
+		const DWORD hashStart = i;
 		while (buff[i] != ' ')
 		{
-			hash.AppendChar(buff[i]);
 			++i;
 			if (i == fileSize.LowPart)
 				break;
 		}
+		const DWORD hashEnd = i;
 
 		++i;
 		if (i >= fileSize.LowPart)
 			break;
 
+		const DWORD refNameStart = i;
 		while (buff[i] != '\n')
 		{
-			ref.AppendChar(buff[i]);
 			++i;
 			if (i == fileSize.LowPart)
 				break;
 		}
+		const DWORD refNameEnd = i;
 
-		if (!ref.IsEmpty())
+		const std::string_view ref(&buff[refNameStart], refNameEnd - refNameStart);
+		const std::string_view hash(&buff[hashStart], hashEnd - hashStart);
+		if (ref.size() > strlen("refs/heads/") && hash.size() == 2 * GIT_HASH_SIZE && ref == headRef)
 		{
 			CGitHash refHash = CGitHash::FromHexStr(hash);
-			if (!refHash.IsEmpty())
-				m_PackRefMap[CUnicodeUtils::GetUnicode(ref)] = refHash;
+			if (refHash.IsEmpty())
+				return -1;
+
+			m_Head = refHash;
+			m_bRefFromPackRefFile = true;
+			return 0;
 		}
-		hash.Empty();
-		ref.Empty();
 
 		while (buff[i] == '\n')
 		{
@@ -464,8 +467,21 @@ int CGitHeadFileList::GetPackRef(const CString &gitdir)
 				break;
 		}
 	}
+
+	// ref not found -> unborn branch
 	return 0;
 }
+
+static bool IsValidBranchName(const std::string_view ref)
+{
+	if (!ref.starts_with("refs/heads/"))
+		return false;
+
+	const std::string refString{ ref }; // we need a NUL-terminated string
+	int valid = 0;
+	return git_reference_name_is_valid(&valid, refString.data()) == 0 && valid;
+}
+
 int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 {
 	ATLASSERT(m_Gitdir.IsEmpty() && m_HeadFile.IsEmpty() && m_Head.IsEmpty());
@@ -475,105 +491,66 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 	m_HeadFile = m_Gitdir;
 	m_HeadFile += L"HEAD";
 
-	if (CGit::GetFileModifyTime(m_HeadFile, &m_LastModifyTimeHead, nullptr, &m_LastFileSizeHead))
-		return -1;
-
-	CAutoFile hfile = CreateFile(m_HeadFile,
-		GENERIC_READ,
-		FILE_SHARE_READ | FILE_SHARE_DELETE | FILE_SHARE_WRITE,
-		nullptr,
-		OPEN_EXISTING,
-		FILE_ATTRIBUTE_NORMAL,
-		nullptr);
+	CAutoFile hfile = OpenFile(m_HeadFile);
 
 	if (!hfile)
 		return -1;
 
-	DWORD size = 0;
-	unsigned char buffer[2 * GIT_HASH_SIZE];
-	ReadFile(hfile, buffer, static_cast<DWORD>(strlen("ref:")), &size, nullptr);
-	if (size != strlen("ref:"))
+	LARGE_INTEGER fileSize;
+	if (!::GetFileSizeEx(hfile, &fileSize) || fileSize.QuadPart >= 64 * 1024) // JGit has a limit of 4 KiB
 		return -1;
-	buffer[strlen("ref:")] = '\0';
-	if (strcmp(reinterpret_cast<const char*>(buffer), "ref:") == 0)
+	m_LastFileSizeHead = fileSize.QuadPart;
+
+	if (!ReadModifyTime(hfile, m_LastModifyTimeHead))
+		return -1;
+
+	const auto buffer = std::unique_ptr<char[]>(new (std::nothrow) char[fileSize.LowPart]); // prevent default initialization and throwing on allocation error
+	if (!buffer)
+		return -1;
+
+	DWORD size = 0;
+	if (!:: ReadFile(hfile, buffer.get(), fileSize.LowPart, &size, nullptr) || size != fileSize.LowPart)
+		return -1;
+
+	std::string_view svBuffer{ buffer.get(), size };
+	CStringUtils::TrimRight(svBuffer);
+
+	constexpr std::string_view refPrefix = "ref: "; // same check as in libgit2 and in JGit
+	if (svBuffer.starts_with(refPrefix))
 	{
-		m_HeadRefFile.Empty();
-		LARGE_INTEGER fileSize;
-		if (!::GetFileSizeEx(hfile, &fileSize) || fileSize.QuadPart < static_cast<int>(strlen("ref:") + 1) || fileSize.QuadPart >= 100 * 1024 * 1024)
+		svBuffer.remove_prefix(refPrefix.size());
+		if (!IsValidBranchName(svBuffer))
 			return -1;
 
-		{
-			auto p = std::unique_ptr<char[]>(new (std::nothrow) char[fileSize.LowPart - strlen("ref:")]); // prevent default initialization and throwing on allocation error
-			if (!p)
-				return -1;
-
-			if (!ReadFile(hfile, p.get(), fileSize.LowPart - static_cast<DWORD>(strlen("ref:")), &size, nullptr))
-				return -1;
-			m_HeadRefFile = CUnicodeUtils::GetUnicode(std::string_view(p.get(), fileSize.LowPart - strlen("ref:")));
-		}
-		CString ref = m_HeadRefFile.Trim();
-		int start = 0;
-		ref = ref.Tokenize(L"\n", start);
-		m_HeadRefFile = g_AdminDirMap.GetAdminDir(gitdir) + m_HeadRefFile;
+		m_HeadRefFile = g_AdminDirMap.GetAdminDir(gitdir) + CUnicodeUtils::GetUnicode(svBuffer);
 		m_HeadRefFile.Replace(L'/', L'\\');
 
-		__int64 time;
-		if (CGit::GetFileModifyTime(m_HeadRefFile, &time, nullptr))
-		{
-			if (GetPackRef(gitdir))
-				return -1;
-			if (m_PackRefMap.find(ref) != m_PackRefMap.end())
-			{
-				m_bRefFromPackRefFile = true;
-				m_Head = m_PackRefMap[ref];
-				return 0;
-			}
+		CAutoFile href = OpenFile(m_HeadRefFile);
 
-			// unborn branch
-			m_Head.Empty();
+		if (!href) // may be a reference in packed-refs file or unborn branch
+			return ReadHeadHashFromPackedRefs(gitdir, svBuffer);
 
-			return 0;
-		}
-
-		CAutoFile href = CreateFile(m_HeadRefFile,
-			GENERIC_READ,
-			FILE_SHARE_READ | FILE_SHARE_DELETE | FILE_SHARE_WRITE,
-			nullptr,
-			OPEN_EXISTING,
-			FILE_ATTRIBUTE_NORMAL,
-			nullptr);
-
-		if (!href)
-		{
-			if (GetPackRef(gitdir))
-				return -1;
-
-			if (m_PackRefMap.find(ref) == m_PackRefMap.end())
-				return -1;
-
-			m_bRefFromPackRefFile = true;
-			m_Head = m_PackRefMap[ref];
-			return 0;
-		}
-
-		ReadFile(href, buffer, 2 * GIT_HASH_SIZE, &size, nullptr);
-		if (size != 2 * GIT_HASH_SIZE)
+		char bufferHash[2 * GIT_HASH_SIZE + 8]; // read more chars than required for SHA-1 so that we can detect whether we only read a partial hash/string
+		DWORD sizeHash = 0;
+		if (!::ReadFile(href, bufferHash, sizeof(bufferHash), &sizeHash, nullptr))
 			return -1;
 
-		m_Head = CGitHash::FromHexStr(std::string_view(reinterpret_cast<const char*>(buffer), size));
+		if (!ReadModifyTime(href, m_LastModifyTimeRef))
+			return -1;
 
-		m_LastModifyTimeRef = time;
+		svBuffer = { bufferHash, sizeHash };
+		CStringUtils::TrimRight(svBuffer);
 
-		return 0;
+		// fallthrough
 	}
 
-	ReadFile(hfile, buffer + static_cast<DWORD>(strlen("ref:")), 2 * GIT_HASH_SIZE - static_cast<DWORD>(strlen("ref:")), &size, nullptr);
-	if (size != 2 * GIT_HASH_SIZE - static_cast<DWORD>(strlen("ref:")))
+	if (svBuffer.size() < 2 * GIT_HASH_SIZE || svBuffer.size() > 2 * GIT_HASH_SIZE && (svBuffer[2 * GIT_HASH_SIZE] != '\t' && svBuffer[2 * GIT_HASH_SIZE] != ' ' && svBuffer[2 * GIT_HASH_SIZE] != '\r' && svBuffer[2 * GIT_HASH_SIZE] != '\n'))
 		return -1;
 
-	m_HeadRefFile.Empty();
-
-	m_Head = CGitHash::FromHexStr(std::string_view(reinterpret_cast<const char*>(buffer), 2 * GIT_HASH_SIZE));
+	bool isOK = false;
+	m_Head = CGitHash::FromHexStr(svBuffer.substr(0, 2 * GIT_HASH_SIZE), &isOK);
+	if (!isOK)
+		return -1;
 
 	return 0;
 }

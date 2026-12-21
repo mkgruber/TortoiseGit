@@ -67,7 +67,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <AdditionalIncludeDirectories>$(ProjectDir);..\..\src\Resources;..\..\src\Git;..\..\ext\hunspell;..\..\src\Utils;..\..\src\Utils\MiscUI;..\..\src\TortoiseShell;..\..\ext\gitdll;..\..\ext\libgit2\include;..\..\ext\googletest\googletest\include;..\..\ext\googletest\googlemock\include;..\..\ext\json\include;..\..\ext\ResizableLib;..\..\src\TortoiseProc;..\..\src\TortoiseMerge;..\..\src\GitWCRev;..\..\src\TortoiseGitBlame;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>TGIT_TESTS_ONLY;GTEST_HAS_STD_TUPLE_;GTEST_HAS_TR1_TUPLE=0;TGIT_LFS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>TGIT_TESTS_ONLY;TGIT_LFS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/Zm110 %(AdditionalOptions)</AdditionalOptions>
       <ExceptionHandling>SyncCThrow</ExceptionHandling>
     </ClCompile>
@@ -96,6 +96,8 @@
     <ClInclude Include="..\..\src\TortoiseProc\AppUtils.h" />
     <ClInclude Include="..\..\src\TortoiseProc\DiffLinesForStaging.h" />
     <ClInclude Include="..\..\src\TortoiseProc\GitCliOutputParser.h" />
+    <ClInclude Include="..\..\src\TortoiseProc\GitDiff.h" />
+    <ClInclude Include="..\..\src\TortoiseProc\GitDiffUI.h" />
     <ClInclude Include="..\..\src\TortoiseProc\gitlogcache.h" />
     <ClInclude Include="..\..\src\TortoiseProc\lanes.h" />
     <ClInclude Include="..\..\src\TortoiseProc\LogDlgHelper.h" />
@@ -113,6 +115,7 @@
     <ClInclude Include="..\..\src\Utils\DebugHelpers.h" />
     <ClInclude Include="..\..\src\Utils\DebugOutput.h" />
     <ClInclude Include="..\..\src\Utils\DirFileEnum.h" />
+    <ClInclude Include="..\..\src\Utils\Hash.h" />
     <ClInclude Include="..\..\src\Utils\LoadIconEx.h" />
     <ClInclude Include="..\..\src\Utils\LruCache.h" />
     <ClInclude Include="..\..\src\Utils\MiscUI\IconBitmapUtils.h" />
@@ -132,6 +135,7 @@
     <ClInclude Include="..\..\src\Utils\WindowsCredentialsStore.h" />
     <ClInclude Include="..\..\src\version.h" />
     <ClInclude Include="AutoTempDir.h" />
+    <ClInclude Include="gtest_helper.h" />
     <ClInclude Include="RepositoryFixtures.h" />
     <ClInclude Include="stdafx.h" />
   </ItemGroup>
@@ -155,6 +159,8 @@
     <ClCompile Include="..\..\src\TortoiseProc\AppUtils.cpp" />
     <ClCompile Include="..\..\src\TortoiseProc\DiffLinesForStaging.cpp" />
     <ClCompile Include="..\..\src\TortoiseProc\GitCliOutputParser.cpp" />
+    <ClCompile Include="..\..\src\TortoiseProc\GitDiff.cpp" />
+    <ClCompile Include="..\..\src\TortoiseProc\GitDiffUI.cpp" />
     <ClCompile Include="..\..\src\TortoiseProc\GitLogCache.cpp" />
     <ClCompile Include="..\..\src\TortoiseProc\lanes.cpp" />
     <ClCompile Include="..\..\src\TortoiseProc\LogDataVector.cpp" />
@@ -170,6 +176,7 @@
     <ClCompile Include="..\..\src\Utils\CommonAppUtils.cpp" />
     <ClCompile Include="..\..\src\Utils\DebugOutput.cpp" />
     <ClCompile Include="..\..\src\Utils\DirFileEnum.cpp" />
+    <ClCompile Include="..\..\src\Utils\Hash.cpp" />
     <ClCompile Include="..\..\src\Utils\LoadIconEx.cpp" />
     <ClCompile Include="..\..\src\Utils\MiscUI\IconBitmapUtils.cpp" />
     <ClCompile Include="..\..\src\Utils\PathUtils.cpp" />
@@ -189,6 +196,7 @@
     <ClCompile Include="GitAdminDirTest.cpp" />
     <ClCompile Include="GitByteArrayTest.cpp" />
     <ClCompile Include="GitCliOutputParserTest.cpp" />
+    <ClCompile Include="GitDiffTest.cpp" />
     <ClCompile Include="GitHashTest.cpp" />
     <ClCompile Include="GitIndexTest.cpp" />
     <ClCompile Include="GitRevLoglistTest.cpp" />
@@ -196,6 +204,7 @@
     <ClCompile Include="GitRevTest.cpp" />
     <ClCompile Include="GitTest.cpp" />
     <ClCompile Include="GitWCRevStatusTest.cpp" />
+    <ClCompile Include="HashTest.cpp" />
     <ClCompile Include="libgit2Test.cpp" />
     <ClCompile Include="libgitTest.cpp" />
     <ClCompile Include="LogDataVectorTest.cpp" />

@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2008-2025 - TortoiseGit
+// Copyright (C) 2008-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -183,7 +183,7 @@ struct CGitTreeItem
 class CGitHeadFileList : private std::vector<CGitTreeItem>
 {
 private:
-	int GetPackRef(const CString &gitdir);
+	int ReadHeadHashFromPackedRefs(const CString& gitdir, const std::string_view headRef);
 
 	__time64_t	m_LastModifyTimeHead = 0;
 	__time64_t	m_LastModifyTimeRef = 0;
@@ -199,8 +199,6 @@ private:
 	CString		m_PackRefFile;
 	bool		m_bRefFromPackRefFile = false;
 
-	std::map<CString,CGitHash> m_PackRefMap;
-
 public:
 	CGitHeadFileList() = default;
 
@@ -215,6 +213,10 @@ public:
 	using std::vector<CGitTreeItem>::empty;
 	using std::vector<CGitTreeItem>::size;
 	using std::vector<CGitTreeItem>::operator[];
+
+#ifdef GOOGLETEST_INCLUDE_GTEST_GTEST_H_
+	inline CGitHash GetHEADHash() const { return m_Head; }
+#endif
 
 private:
 	int ReadTreeRecursive(git_repository& repo, const git_tree* tree, const CString& base);

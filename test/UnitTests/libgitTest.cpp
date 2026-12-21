@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2016-2020, 2022-2023 - TortoiseGit
+// Copyright (C) 2016-2020, 2022-2023, 2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -21,6 +21,8 @@
 #include "Git.h"
 #include "StringUtils.h"
 #include "gitdll.h"
+#include "gtest_helper.h"
+#include "GitRev.h"
 
 TEST(libgit, BrokenConfig)
 {
@@ -33,9 +35,7 @@ TEST(libgit, BrokenConfig)
 	// libgit relies on CWD being set to working tree
 	SetCurrentDirectory(g_Git.m_CurrentDir);
 
-	CString output;
-	EXPECT_EQ(0, g_Git.Run(L"git.exe init", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe init -q");
 	CString testFile = tempdir.GetTempDir() + L"\\.git\\config";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"[push]\ndefault=something-that-is-invalid\n"));
 
@@ -49,9 +49,7 @@ TEST(libgit, Mailmap)
 	// libgit relies on CWD being set to working tree
 	SetCurrentDirectory(g_Git.m_CurrentDir);
 
-	CString output;
-	EXPECT_EQ(0, g_Git.Run(L"git.exe init", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe init -q");
 	g_Git.ForceReInitDll();
 
 	GIT_MAILMAP mailmap = reinterpret_cast<void*>(0x12345678);
@@ -101,6 +99,7 @@ TEST(libgit, Mailmap)
 		name.Format("Sven%s Strickroth", entry);
 		email1 = nullptr;
 		author1 = nullptr;
+		SCOPED_TRACE("maillookup=\"" + maillookup + "\"");
 		EXPECT_EQ(0, git_lookup_mailmap(mailmap, &email1, &author1, maillookup, nullptr, [](void*) { return "Sven S."; }));
 		EXPECT_STREQ(mail, email1);
 		EXPECT_STREQ(name, author1);
@@ -196,9 +195,7 @@ TEST(libgit, RefreshIndex)
 
 	g_Git.RefreshGitIndex();
 
-	CString output;
-	EXPECT_EQ(0, g_Git.Run(L"git.exe add somefile.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe add somefile.txt");
 
 	g_Git.RefreshGitIndex();
 
@@ -206,9 +203,7 @@ TEST(libgit, RefreshIndex)
 
 	g_Git.RefreshGitIndex();
 
-	output.Empty();
-	EXPECT_EQ(0, g_Git.Run(L"git.exe add somefile.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe add somefile.txt");
 
 	g_Git.RefreshGitIndex();
 
@@ -219,10 +214,8 @@ TEST(libgit, RefreshIndex)
 	CString encryptedFileOne = g_Git.m_CurrentDir + L"\\1.enc";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(encryptedFileOne, L"This should be encrypted...\nAnd decrypted on the fly\n"));
 
-	output.Empty();
-	EXPECT_EQ(0, g_Git.Run(L"git.exe add 1.enc", &output, CP_UTF8));
-	if (!g_Git.ms_bCygwinGit) // on AppVeyor with the VS2017 image we get a warning: "WARNING: can't open config file: /usr/local/ssl/openssl.cnf"
-		EXPECT_STREQ(L"", output);
+	CString output;
+	EXPECT_GIT_RUN_OK(g_Git, L"git.exe add 1.enc", &output);
 
 	WIN32_FILE_ATTRIBUTE_DATA fdata;
 	GetFileAttributesEx(g_Git.m_CurrentDir + L"\\.git\\index", GetFileExInfoStandard, &fdata);
@@ -312,7 +305,6 @@ TEST(libgit, StoreUninitializedRepositoryConfig)
 	CAutoTempDir tempdir;
 	g_Git.m_CurrentDir = tempdir.GetTempDir();
 	g_Git.m_IsGitDllInited = false;
-	g_Git.m_CurrentDir = g_Git.m_CurrentDir;
 	g_Git.m_IsUseGitDLL = true;
 	g_Git.m_IsUseLibGit2 = false;
 	g_Git.m_IsUseLibGit2_mask = 0;
@@ -323,4 +315,29 @@ TEST(libgit, StoreUninitializedRepositoryConfig)
 	EXPECT_THROW(g_Git.CheckAndInitDll(), const char*);
 
 	EXPECT_THROW(git_set_config("something", "else", CONFIG_LOCAL), const char*);
+}
+
+TEST(libgit, CommitWithTwoAuthors)
+{
+	CAutoTempDir tempdir;
+	g_Git.m_CurrentDir = tempdir.GetTempDir();
+	g_Git.m_IsUseGitDLL = true;
+	g_Git.m_IsUseLibGit2 = false;
+	g_Git.m_IsUseLibGit2_mask = 0;
+	// libgit relies on CWD being set to working tree
+	ASSERT_TRUE(SetCurrentDirectory(g_Git.m_CurrentDir));
+
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe init -q");
+	g_Git.ForceReInitDll();
+
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(tempdir.GetTempDir() + L"\\commit.txt", L"tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\nauthor A <a@example.com>, B <b@example.com> 900799070 +0000\ncommitter C <c@example.com> 900799071 +0000\n\nSubject\n"));
+	CString hash;
+	// --literally is needed, because git refuses to write such an author line otherwise
+	ASSERT_GIT_RUN_OK(g_Git, L"git.exe hash-object -t commit -w --literally commit.txt", &hash);
+
+	GitRev rev;
+	ASSERT_EQ(0, rev.GetCommitFromHash(CGitHash::FromHexStr(hash.Trim())));
+	EXPECT_STREQ(L"A", rev.GetAuthorName());
+	EXPECT_STREQ(L"a@example.com", rev.GetAuthorEmail());
+	EXPECT_EQ(900799070, rev.GetAuthorDate().GetTime());
 }

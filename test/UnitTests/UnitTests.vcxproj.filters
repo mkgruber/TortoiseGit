@@ -113,6 +113,9 @@
     <ClInclude Include="..\..\src\Utils\DirFileEnum.h">
       <Filter>Utils</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Utils\Hash.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
     <ClInclude Include="RepositoryFixtures.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -212,6 +215,15 @@
     <ClInclude Include="..\..\src\TortoiseProc\GitCliOutputParser.h">
       <Filter>TortoiseProc</Filter>
     </ClInclude>
+    <ClInclude Include="gtest_helper.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\TortoiseProc\GitDiff.h">
+      <Filter>TortoiseProc</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\TortoiseProc\GitDiffUI.h">
+      <Filter>TortoiseProc</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp">
@@ -285,6 +297,12 @@
     </ClCompile>
     <ClCompile Include="..\..\src\Utils\DirFileEnum.cpp">
       <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Utils\Hash.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="HashTest.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="UnitTests.cpp">
       <Filter>Source Files</Filter>
@@ -452,6 +470,15 @@
       <Filter>TortoiseProc</Filter>
     </ClCompile>
     <ClCompile Include="GitCliOutputParserTest.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\TortoiseProc\GitDiff.cpp">
+      <Filter>TortoiseProc</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\TortoiseProc\GitDiffUI.cpp">
+      <Filter>TortoiseProc</Filter>
+    </ClCompile>
+    <ClCompile Include="GitDiffTest.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

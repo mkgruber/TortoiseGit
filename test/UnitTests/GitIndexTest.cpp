@@ -58,9 +58,7 @@ protected:
 		m_Git.m_CurrentDir = m_MainWorkTreePath;
 		EXPECT_NE(0, SetCurrentDirectory(m_MainWorkTreePath));
 
-		CString output;
-		EXPECT_EQ(0, m_Git.Run(L"git.exe checkout -f master", &output, nullptr, CP_UTF8));
-		EXPECT_STRNE(L"", output);
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -f master");
 
 		if (CGit::ms_bCygwinGit || CGit::ms_bMsys2Git)
 			return;
@@ -70,19 +68,13 @@ protected:
 		SetUpTestRepo(m_SubmoduleSource);
 
 		//====Sub-Module Inside of The Main Work Tree (Root Level)====
-		output.Empty();
-		EXPECT_EQ(0, m_Git.Run(L"git.exe -c protocol.file.allow=always submodule add \"" + m_SubmoduleSource + L"\" sub1", &output, nullptr, CP_UTF8));
-		EXPECT_STREQ(L"", output);
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -c protocol.file.allow=always submodule -q add \"" + m_SubmoduleSource + L"\" sub1");
 
-		output.Empty();
-		EXPECT_EQ(0, m_Git.Run(L"git.exe commit -a -m\"Add submodule for testing\"", &output, nullptr, CP_UTF8));
-		EXPECT_STRNE(L"", output);
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -c user.name=Dummy -c user.email=dummy@example.com commit -a -m\"Add submodule for testing\"");
 
 		// ====Linked Work Tree setup (Absolute Path)====
 		// Linked worktree using git worktree with an absolute path
-		output.Empty();
-		EXPECT_EQ(0, m_Git.Run(L"git.exe worktree add -b TestBranch \"" + m_LinkedWorkTreePath + L"\"", &output, nullptr, CP_UTF8));
-		EXPECT_STRNE(L"", output);
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe worktree add -q -b TestBranch \"" + m_LinkedWorkTreePath + L"\"");
 	}
 
 	CString m_MainWorkTreePath = m_Dir.GetTempDir() + L"\\MainWorkTree";
@@ -90,9 +82,9 @@ protected:
 	CString m_SubmoduleSource = m_Dir.GetTempDir() + L"\\SubmoduleSource";
 };
 
-INSTANTIATE_TEST_SUITE_P(GitIndex, GitIndexCBasicGitFixture, testing::Values(LIBGIT2));
-INSTANTIATE_TEST_SUITE_P(GitIndex, GitIndexCBasicGitWithTestRepoFixture, testing::Values(LIBGIT2));
-INSTANTIATE_TEST_SUITE_P(GitIndex, CBasicGitWithMultiLinkedTestWithSubmoduleRepoFixture, testing::Values(LIBGIT2));
+INSTANTIATE_TEST_SUITE_P(GitIndex, GitIndexCBasicGitFixture, testing::Values(LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(GitIndex, GitIndexCBasicGitWithTestRepoFixture, testing::Values(LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(GitIndex, CBasicGitWithMultiLinkedTestWithSubmoduleRepoFixture, testing::Values(LIBGIT2), GitBackendName);
 
 TEST_P(GitIndexCBasicGitFixture, EmptyDir)
 {
@@ -139,9 +131,7 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadIndex)
 		ReadAndCheckIndex(indexList, m_Dir.GetTempDir());
 
 		EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"this is testing file."));
-		CString output;
-		EXPECT_EQ(0, m_Git.Run(L"git.exe add 1.txt", &output, CP_UTF8));
-		EXPECT_STREQ(L"", output);
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add 1.txt");
 	}
 
 	{
@@ -153,18 +143,15 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadIndex)
 		EXPECT_EQ(5, indexList[0].m_Flags);
 		EXPECT_EQ(0, indexList[0].m_FlagsExtended);
 		EXPECT_STREQ(L"e4aac1275dfc440ec521a76e9458476fe07038bb", indexList[0].m_IndexHash.ToString());
-		CString output;
-		EXPECT_EQ(0, m_Git.Run(L"git.exe rm -f 1.txt", &output, CP_UTF8));
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe rm -f 1.txt");
 	}
 
 	{
 		CGitIndexList indexList;
 		ReadAndCheckIndex(indexList, m_Dir.GetTempDir());
 
-		CString output;
 		EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"this is testing file."));
-		EXPECT_EQ(0, m_Git.Run(L"git.exe add -N 1.txt", &output, CP_UTF8));
-		EXPECT_STREQ(L"", output);
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add -N 1.txt");
 	}
 
 	{
@@ -198,8 +185,7 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, GetFileStatus)
 	EXPECT_EQ(0, indexList.GetFileStatus(m_Dir.GetTempDir(), L"ansi.txt", status, time, filesize, false));
 	EXPECT_EQ(git_wc_status_modified, status.status);
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard");
 
 	EXPECT_EQ(0, CGit::GetFileModifyTime(CombinePath(m_Dir.GetTempDir(), L"ansi.txt"), &time, nullptr, &filesize));
 	status = { git_wc_status_none, false, false };
@@ -217,13 +203,13 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, GetFileStatus)
 	EXPECT_FALSE(status.skipWorktree);
 
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"just-added.txt"), L"this is testing file."));
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add -- just-added.txt", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add -- just-added.txt");
 
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"noted-as-added.txt"), L"this is testing file."));
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add -N -- noted-as-added.txt", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add -N -- noted-as-added.txt");
 
 	CGitIndexList indexList2;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe update-index --skip-worktree -- ansi.txt", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe update-index --skip-worktree -- ansi.txt");
 	EXPECT_EQ(0, indexList2.ReadIndex(m_Dir.GetTempDir()));
 	EXPECT_FALSE(indexList2.m_bHasConflicts);
 	status = { git_wc_status_none, false, false };
@@ -244,7 +230,7 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, GetFileStatus)
 	EXPECT_FALSE(status.assumeValid);
 	EXPECT_FALSE(status.skipWorktree);
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe update-index --no-skip-worktree ansi.txt", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe update-index --no-skip-worktree ansi.txt");
 
 	Sleep(1000);
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"just-added.txt"), L"this IS testing file."));
@@ -253,13 +239,9 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, GetFileStatus)
 	EXPECT_EQ(0, indexList2.GetFileStatus(m_Dir.GetTempDir(), L"just-added.txt", status, time, filesize, false));
 	EXPECT_EQ(git_wc_status_modified, status.status);
 
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --force forconflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --force forconflict");
 
-	output.Empty();
-	EXPECT_EQ(1, m_Git.Run(L"git.exe merge simple-conflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge simple-conflict");
 
 	CGitIndexList indexList3;
 	EXPECT_EQ(0, indexList3.ReadIndex(m_Dir.GetTempDir()));
@@ -270,6 +252,314 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, GetFileStatus)
 	status = { git_wc_status_none, false, false };
 	EXPECT_EQ(0, indexList3.GetFileStatus(m_Dir.GetTempDir(), L"ansi.txt", status, time, filesize, false));
 	EXPECT_EQ(git_wc_status_conflicted, status.status);
+}
+
+static void CheckHeadTreeItem(const CGitHeadFileList& headList, LPCWSTR filename, LPCWSTR hash, const bool ignoreCase = false)
+{
+	const auto index = SearchInSortVector(headList, filename, -1, ignoreCase);
+	ASSERT_NE(NPOS, index);
+	EXPECT_STREQ(filename, headList[index].m_FileName);
+	EXPECT_STREQ(hash, headList[index].m_Hash.ToString());
+}
+
+static void ReadAndCheckHeadTree(CGitHeadFileList& headList, const CString& gitdir, const bool ignoreCase = false, const unsigned int offset = 0)
+{
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	ASSERT_EQ(0, headList.ReadHeadHash(gitdir));
+	EXPECT_FALSE(headList.CheckHeadUpdate());
+	ASSERT_EQ(0, headList.ReadTree(ignoreCase));
+	ASSERT_EQ(15 + offset, headList.size());
+
+	CheckHeadTreeItem(headList, L"ansi.txt", L"961bdffbfce1bc617fb594091c3229f1cc674d76", ignoreCase);
+	CheckHeadTreeItem(headList, L"copy/ansi.txt", L"4c44667203f943dc5dbdf3cb526cb7ec24f60c09", ignoreCase);
+	CheckHeadTreeItem(headList, L"copy/utf16-le-nobom.txt", L"fbea9ccd85c33fcdb542d8c73f910ea0e70c3ddc", ignoreCase);
+	CheckHeadTreeItem(headList, L"utf8-nobom.txt", L"c225b3f14869ec8b6da32d52bd15dba0b043031d", ignoreCase);
+	EXPECT_FALSE(headList.CheckHeadUpdate());
+}
+
+TEST_P(GitIndexCBasicGitFixture, ReadHeadTreeUnborn)
+{
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q");
+
+	CGitHeadFileList headList;
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	ASSERT_EQ(0, headList.ReadHeadHash(m_Dir.GetTempDir()));
+	EXPECT_TRUE(headList.GetHEADHash().IsEmpty());
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	EXPECT_EQ(0, headList.ReadTree(false));
+	EXPECT_TRUE(headList.empty());
+
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"1.txt"), L"this is testing file."));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add 1.txt");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -c user.name=Dummy -c user.email=dummy@example.com commit -m \"Initial commit\"");
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	EXPECT_TRUE(headList.empty());
+
+	CGitHeadFileList headList2;
+	ASSERT_EQ(0, headList2.ReadHeadHash(m_Dir.GetTempDir()));
+	ASSERT_EQ(0, headList2.ReadTree(false));
+	ASSERT_EQ(1U, headList2.size());
+	EXPECT_STREQ(L"1.txt", headList2[0].m_FileName);
+	EXPECT_STREQ(L"e4aac1275dfc440ec521a76e9458476fe07038bb", headList2[0].m_Hash.ToString());
+	EXPECT_FALSE(headList2.CheckHeadUpdate());
+
+	CGitHash head;
+	EXPECT_EQ(0, m_Git.GetHash(head, L"HEAD"));
+	EXPECT_STREQ(head.ToString(), headList2.GetHEADHash().ToString());
+}
+
+TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadTree)
+{
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -f master");
+	CGitHeadFileList headList;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList, m_Dir.GetTempDir()));
+	EXPECT_STREQ(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", headList.GetHEADHash().ToString());
+
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"1.txt"), L"this is testing file."));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add 1.txt");
+	EXPECT_FALSE(headList.CheckHeadUpdate());
+
+	CGitHeadFileList headList2;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList2, m_Dir.GetTempDir()));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -c user.name=Dummy -c user.email=dummy@example.com commit -m \"Add testing file\"");
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	EXPECT_TRUE(headList2.CheckHeadUpdate());
+	EXPECT_EQ(15U, headList.size());
+
+	CGitHash head;
+	EXPECT_EQ(0, m_Git.GetHash(head, L"HEAD"));
+
+	CGitHeadFileList headList3;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList3, m_Dir.GetTempDir(), false, 1));
+	EXPECT_STREQ(head.ToString(), headList3.GetHEADHash().ToString());
+	CheckHeadTreeItem(headList3, L"1.txt", L"e4aac1275dfc440ec521a76e9458476fe07038bb");
+
+	{
+		CAutoFile handle = CreateFile(m_Git.m_CurrentDir + L"\\.git\\refs\\heads\\master", GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+		ASSERT_TRUE(handle);
+		FILETIME ft;
+		EXPECT_EQ(TRUE, GetFileTime(handle, nullptr, nullptr, &ft));
+		ft.dwLowDateTime -= 1000 * 60 * 1000;
+		EXPECT_NE(0, SetFileTime(handle, nullptr, nullptr, &ft));
+	}
+	EXPECT_TRUE(headList3.CheckHeadUpdate());
+}
+
+TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadTreeDetached)
+{
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -f master");
+	CGitHeadFileList headList;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList, m_Dir.GetTempDir()));
+	EXPECT_STREQ(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", headList.GetHEADHash().ToString());
+
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --detach HEAD");
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"1.txt"), L"this is testing file."));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add 1.txt");
+
+	CGitHeadFileList headList2;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList2, m_Dir.GetTempDir()));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -c user.name=Dummy -c user.email=dummy@example.com commit -m \"Add testing file\"");
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	EXPECT_TRUE(headList2.CheckHeadUpdate());
+	EXPECT_EQ(15U, headList.size());
+
+	CGitHeadFileList headList3;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList3, m_Dir.GetTempDir(), false, 1));
+	CheckHeadTreeItem(headList3, L"1.txt", L"e4aac1275dfc440ec521a76e9458476fe07038bb");
+
+	CGitHash head;
+	EXPECT_EQ(0, m_Git.GetHash(head, L"HEAD"));
+	EXPECT_STREQ(head.ToString(), headList3.GetHEADHash().ToString());
+
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q master");
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	EXPECT_TRUE(headList2.CheckHeadUpdate());
+	EXPECT_TRUE(headList3.CheckHeadUpdate());
+
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6 something"));
+	CGitHeadFileList headList4;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList4, m_Dir.GetTempDir()));
+	EXPECT_STREQ(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", headList4.GetHEADHash().ToString());
+}
+
+TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadTreePackedRefs)
+{
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -f master");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe update-ref -d refs/heads/tree-ref");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe pack-refs --all --prune");
+	ASSERT_FALSE(PathFileExists(g_AdminDirMap.GetAdminDirConcat(m_Dir.GetTempDir(), L"refs\\heads\\master")));
+
+	CGitHeadFileList headList;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList, m_Dir.GetTempDir()));
+	EXPECT_STREQ(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", headList.GetHEADHash().ToString());
+
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe tag head-list-test");
+	EXPECT_FALSE(headList.CheckHeadUpdate());
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe pack-refs --all --prune");
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+
+	CGitHeadFileList headList2;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList2, m_Dir.GetTempDir()));
+	EXPECT_STREQ(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", headList.GetHEADHash().ToString());
+
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"1.txt"), L"this is testing file."));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add 1.txt");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -c user.name=Dummy -c user.email=dummy@example.com commit -m \"Add testing file\"");
+	ASSERT_TRUE(PathFileExists(g_AdminDirMap.GetAdminDirConcat(m_Dir.GetTempDir(), L"refs\\heads\\master")));
+	EXPECT_TRUE(headList2.CheckHeadUpdate());
+
+	CGitHeadFileList headList3;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList3, m_Dir.GetTempDir(), false, 1));
+	CheckHeadTreeItem(headList3, L"1.txt", L"e4aac1275dfc440ec521a76e9458476fe07038bb");
+	CGitHash headNewCommit;
+	EXPECT_EQ(0, m_Git.GetHash(headNewCommit, L"HEAD"));
+	EXPECT_STREQ(headNewCommit.ToString(), headList3.GetHEADHash().ToString());
+
+	{
+		CAutoFile handle = CreateFile(m_Git.m_CurrentDir + L"\\.git\\packed-refs", GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+		ASSERT_TRUE(handle);
+		FILETIME ft;
+		EXPECT_EQ(TRUE, GetFileTime(handle, nullptr, nullptr, &ft));
+		ft.dwLowDateTime -= 1000 * 60 * 1000;
+		EXPECT_NE(0, SetFileTime(handle, nullptr, nullptr, &ft));
+	}
+	EXPECT_FALSE(headList3.CheckHeadUpdate()) << "Changing packed-refs file causes reload despite ref is in separate file";
+
+	// removing loose ref file, so that packed-refs need to be considered again
+	ASSERT_TRUE(::DeleteFile(m_Git.m_CurrentDir + L"\\.git\\refs\\heads\\master"));
+	EXPECT_TRUE(headList3.CheckHeadUpdate());
+
+	CGitHeadFileList headList4;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList4, m_Dir.GetTempDir()));
+	EXPECT_STREQ(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", headList.GetHEADHash().ToString());
+
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -b zzz " + headNewCommit.ToString());
+	EXPECT_TRUE(headList4.CheckHeadUpdate());
+	CGitHeadFileList headList5;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList5, m_Dir.GetTempDir(), false, 1));
+	CheckHeadTreeItem(headList5, L"1.txt", L"e4aac1275dfc440ec521a76e9458476fe07038bb");
+	EXPECT_STREQ(headNewCommit.ToString(), headList5.GetHEADHash().ToString());
+
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe pack-refs --all --prune");
+	EXPECT_TRUE(headList5.CheckHeadUpdate());
+	CGitHeadFileList headList6;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList6, m_Dir.GetTempDir(), false, 1));
+	EXPECT_STREQ(headNewCommit.ToString(), headList6.GetHEADHash().ToString());
+}
+
+TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadTreePackedRefsUnbornBranch)
+{
+	ASSERT_TRUE(::DeleteFile(m_Dir.GetTempDir() + L"\\.git\\index"));
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --orphan orphaned-branch");
+
+	CGitHeadFileList headList1;
+	EXPECT_TRUE(headList1.CheckHeadUpdate());
+	ASSERT_EQ(0, headList1.ReadHeadHash(m_Dir.GetTempDir()));
+	EXPECT_TRUE(headList1.CheckHeadUpdate());
+	EXPECT_EQ(0, headList1.ReadTree(false));
+	EXPECT_TRUE(headList1.empty());
+	EXPECT_TRUE(headList1.GetHEADHash().IsEmpty());
+}
+
+TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadTreeInvalidRef)
+{
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"ref: refs/remotes/origin/master"));
+	CGitHeadFileList headList;
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	ASSERT_EQ(-1, headList.ReadHeadHash(m_Dir.GetTempDir()));
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	EXPECT_TRUE(headList.GetHEADHash().IsEmpty());
+
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"0000100000000000000000000000000000000000a"));
+	CGitHeadFileList headList1;
+	EXPECT_TRUE(headList1.CheckHeadUpdate());
+	ASSERT_EQ(-1, headList1.ReadHeadHash(m_Dir.GetTempDir()));
+	EXPECT_TRUE(headList1.CheckHeadUpdate());
+	EXPECT_TRUE(headList1.GetHEADHash().IsEmpty());
+
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\refs\\heads\\.invalid", L"0000100000000000000000000000000000000000"));
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"ref: refs/heads/.invalid"));
+
+	CGitHeadFileList headList2;
+	EXPECT_TRUE(headList2.CheckHeadUpdate());
+	ASSERT_EQ(-1, headList2.ReadHeadHash(m_Dir.GetTempDir()));
+	EXPECT_TRUE(headList2.CheckHeadUpdate());
+	EXPECT_TRUE(headList2.GetHEADHash().IsEmpty());
+}
+
+TEST_P(GitIndexCBasicGitFixture, ReadHeadTreeIgnoreCase)
+{
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q");
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"One.txt"), L"this is testing file."));
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"a.txt"), L"this is testing file."));
+	EXPECT_TRUE(::CreateDirectory(CombinePath(m_Dir.GetTempDir(), L"Sub"), nullptr));
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"Sub\\file.txt"), L"this is testing file."));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add -- One.txt a.txt Sub/file.txt");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -c user.name=Dummy -c user.email=dummy@example.com commit -m \"Add mixed case paths\"");
+
+	CGitHeadFileList headList;
+	ASSERT_EQ(0, headList.ReadHeadHash(m_Dir.GetTempDir()));
+	ASSERT_EQ(0, headList.ReadTree(false));
+	ASSERT_EQ(3U, headList.size());
+	EXPECT_STREQ(L"One.txt", headList[0].m_FileName);
+	EXPECT_STREQ(L"Sub/file.txt", headList[1].m_FileName);
+	EXPECT_STREQ(L"a.txt", headList[2].m_FileName);
+	EXPECT_EQ(NPOS, SearchInSortVector(headList, L"sub/file.txt", -1, false));
+	EXPECT_EQ(1U, SearchInSortVector(headList, L"Sub/file.txt", -1, false));
+
+	CGitHeadFileList headList2;
+	ASSERT_EQ(0, headList2.ReadHeadHash(m_Dir.GetTempDir()));
+	ASSERT_EQ(0, headList2.ReadTree(true));
+	ASSERT_EQ(3U, headList2.size());
+	EXPECT_STREQ(L"a.txt", headList2[0].m_FileName);
+	EXPECT_STREQ(L"One.txt", headList2[1].m_FileName);
+	EXPECT_STREQ(L"Sub/file.txt", headList2[2].m_FileName);
+	EXPECT_EQ(2U, SearchInSortVector(headList2, L"sub/file.txt", -1, true));
+	EXPECT_STREQ(L"e4aac1275dfc440ec521a76e9458476fe07038bb", headList2[2].m_Hash.ToString());
+}
+
+TEST_P(CBasicGitWithMultiLinkedTestWithSubmoduleRepoFixture, ReadHeadTreeSubmoduleAndWorktree)
+{
+	if (CGit::ms_bCygwinGit || CGit::ms_bMsys2Git)
+		return;
+
+	CGitHash mainworktreeHeadNewCommit;
+	EXPECT_EQ(0, m_Git.GetHash(mainworktreeHeadNewCommit, L"HEAD"));
+
+	CGitHeadFileList headList;
+	ASSERT_EQ(0, headList.ReadHeadHash(m_MainWorkTreePath));
+	EXPECT_STREQ(mainworktreeHeadNewCommit.ToString(), headList.GetHEADHash().ToString());
+	ASSERT_EQ(0, headList.ReadTree(false));
+	EXPECT_FALSE(headList.CheckHeadUpdate());
+	const auto submodule = SearchInSortVector(headList, L"sub1/", -1, false);
+	ASSERT_NE(NPOS, submodule);
+	EXPECT_EQ(NPOS, SearchInSortVector(headList, L"sub1/ansi.txt", -1, false));
+	EXPECT_EQ(NPOS, SearchInSortVector(headList, L"sub1", -1, false));
+	EXPECT_STREQ(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", headList[submodule].m_Hash.ToString());
+
+	CGitHeadFileList linkedHeadList;
+	ASSERT_EQ(0, linkedHeadList.ReadHeadHash(m_LinkedWorkTreePath));
+	EXPECT_STREQ(mainworktreeHeadNewCommit.ToString(), linkedHeadList.GetHEADHash().ToString());
+	ASSERT_EQ(0, linkedHeadList.ReadTree(false));
+	ASSERT_EQ(headList.size(), linkedHeadList.size());
+	for (size_t i = 0; i < headList.size(); ++i)
+	{
+		EXPECT_STREQ(headList[i].m_FileName, linkedHeadList[i].m_FileName);
+		EXPECT_STREQ(headList[i].m_Hash.ToString(), linkedHeadList[i].m_Hash.ToString());
+	}
+	EXPECT_FALSE(linkedHeadList.CheckHeadUpdate());
+
+	m_Git.m_CurrentDir = m_LinkedWorkTreePath;
+	EXPECT_NE(0, SetCurrentDirectory(m_LinkedWorkTreePath));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q master2");
+	EXPECT_TRUE(linkedHeadList.CheckHeadUpdate());
+	EXPECT_FALSE(headList.CheckHeadUpdate());
+
+	CGitHeadFileList linkedHeadList2;
+	ASSERT_EQ(0, linkedHeadList2.ReadHeadHash(m_LinkedWorkTreePath));
+	EXPECT_STREQ(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", linkedHeadList2.GetHEADHash().ToString());
 }
 
 TEST(GitIndex, SearchInSortVector)
