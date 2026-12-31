@@ -20,6 +20,8 @@ plus the worktree commands `commit`, `log`, `revisiongraph`, `sync`,
 | Path | Purpose |
 |---|---|
 | `nautilus/tortoisegit_nautilus.py` | nautilus-python (GObject introspection, **Nautilus 4.0**) extension for GNOME Files; also loads under Nemo via its Nemo 3.0 typelibs. Provides the "TortoiseGit" context submenu (MenuProvider) and the per-file overlay emblems (InfoProvider). |
+| `nautilus/tortoisegit_i18n.py` | gettext runtime for Nautilus/Nemo: repository/global `tortoisegit.language` lookup, system-locale fallback, XDG catalog search, modifier-language mapping and translator caching. |
+| `i18n/labels.json` | canonical command identifiers, English action labels and upstream lookup aliases shared with the PO/MO and Dolphin generators. |
 | `icons/hicolor/scalable/emblems/tgit-*.svg` | the seven overlay emblems (normal/modified/added/deleted/conflicted/untracked/repo-root), installed into the XDG icon dirs by `port/packaging/install.sh`. |
 | `servicemenus/org.tortoisegit.servicemenu.desktop` | XDG/KDE servicemenu for Dolphin and Konqueror: a `TortoiseGit` submenu (`X-KDE-Submenu`, `X-KDE-Priority=TopLevel`) with the same commands for directories. |
 | `bin/tortoisegit-menu.sh` | shared POSIX launcher helper: resolves the worktree(s) for the given path(s) and starts `tortoisegit`; used by the servicemenu and usable by any other launcher. shellcheck-clean. |
@@ -58,6 +60,30 @@ plus the worktree commands `commit`, `log`, `revisiongraph`, `sync`,
   at click time and report through `notify-send` (or stderr) when a path is
   not a worktree or the app is missing.  `clone` skips the worktree check
   (the clicked directory is the clone target).
+
+### Menu languages
+
+The 18 action labels have canonical English msgids in `i18n/labels.json`.
+`port/translations/scripts/po2shell.py` imports matching upstream translations,
+removes mnemonics, normalizes ellipses and leaves fuzzy, empty, obsolete,
+plural or unmatched entries as English fallback. Normal translation builds
+produce one `tortoisegit-shell.mo` per manifest language; the explicit
+`update_shell_desktop` target regenerates Dolphin's localized `Name[<lang>]`
+entries. Command identifiers and launch argv never change.
+
+Nautilus/Nemo read `tortoisegit.language` through `git -C <selected-path>
+config --get`, so repository and global settings merge as they do in the app.
+An unset, invalid or unavailable selection falls back to the system locale and
+then English. Catalogs are searched below `tortoisegit/shell-i18n/` in
+`XDG_DATA_HOME` and each `XDG_DATA_DIRS` entry; `Latn`/`Cyrl` locales map to
+`@latin`/`@Cyrl`. Translators are cached per process, so restart the file
+manager after changing the language. `TORTOISEGIT_SHELL_I18N_DIR` overrides
+the catalog root for tests and relocatable setups.
+
+Dolphin servicemenu files are static desktop entries: KDE selects the
+`Name[<lang>]` matching its own locale. They do not dynamically read the app's
+`tortoisegit.language` override. Missing translations are written as English
+localized values, matching the gettext fallback.
 
 ### Overlay icons (Wave B — Nautilus emblems)
 
@@ -107,12 +133,16 @@ wave** — Dolphin keeps the context menu only.
 ### Install locations
 
 user `~/.local/share/nautilus-python/extensions/` (Nautilus),
-`~/.local/share/nemo-python/extensions/` (Nemo),
-`~/.local/share/kio/servicemenus/` (Plasma 6) and
-`~/.local/share/dolphin/servicemenus/` (Dolphin >= 20.04), plus
+`~/.local/share/nemo-python/extensions/` (Nemo), including the sibling
+`tortoisegit_i18n.py` runtime, `~/.local/share/kio/servicemenus/` (Plasma 6)
+and `~/.local/share/dolphin/servicemenus/` (Dolphin >= 20.04), plus
 `~/.local/share/icons/hicolor/scalable/emblems/` (the `tgit-*` overlay
-icons); system-wide equivalents live below `/usr/local/share/`.
-`port/packaging/install.sh` copies everything into place.
+icons). Shell catalogs install to
+`~/.local/share/tortoisegit/shell-i18n/<lang>/LC_MESSAGES/` when the
+translations CMake project is installed with the same prefix. System-wide
+equivalents live below `/usr/local/share/`. `port/packaging/install.sh` copies
+the integration files; `cmake --install` for `port/translations` installs the
+catalogs.
 
 ## Install / uninstall
 
@@ -122,8 +152,10 @@ the end-user guide `docs/port/INSTALL-LINUX.md`.
 ## Build & test
 
 There is nothing to compile — this component is pure Python 3 / shell / XDG
-data.  To run the full test cycle (shellcheck, `sh -n`,
-`desktop-file-validate`, pytest) on the local WSL Debian 13 machine:
+data. The translation tests generate real MO fixtures and therefore require
+`msgfmt` (Debian/Ubuntu and Fedora package: `gettext`). To run the full test
+cycle (shellcheck, `sh -n`, `desktop-file-validate`, pytest) on the local WSL
+Debian 13 machine:
 
     MSYS_NO_PATHCONV=1 wsl -d Debian -- bash /mnt/d/Repos/tortoise_git/TortoiseGit_Agent10/port/shell/scripts/wsl-run-tests.sh
 
@@ -154,12 +186,16 @@ conflicts), the launcher helper end to end, the packaging scripts
 validation of the .desktop files (`desktop-file-validate` applies to the
 application entry; KDE `Type=Service` servicemenus are KDE extensions
 outside the Desktop Entry Specification and are validated structurally).
+Translation coverage includes configured and system languages, modifier
+locales, XDG/override search, missing/corrupt catalogs, translator caching,
+real MO lookups and unchanged launch argv under translated labels.
 
 ## Scope limits (Wave B)
 
 * Dolphin overlay icons (KIO slave) are not implemented — Nautilus/Nemo
   emblems cover the overlay feature this wave.
 * No DBus IPC between shell and app — the CLI contract is sufficient.
-* No i18n of the menu labels — reusing `Languages/*.po` is a later phase.
+* Shell action labels are localized; the longer hover tooltips are still
+  English and remain a separate translation increment.
 * The status cache daemon itself comes from `port/cache`; this component
   only consumes its CLI (`register`, `status`).

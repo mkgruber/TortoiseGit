@@ -1,26 +1,32 @@
 # port/translations — i18n pipeline for the TortoiseGit cross-platform port
 
-This component maintains the port's Qt translations and reuses every
-upstream `Languages/Tortoise_*.po` catalog as a translation source. The
-app-side language picker and `.qm` loading live in `port/app`; this project
-owns the shared language manifest, catalogs, conversion tools and artifacts.
+This component maintains the port's Qt and shell-menu translations and reuses
+every upstream `Languages/Tortoise_*.po` catalog as a translation source. The
+app-side language picker and `.qm` loading live in `port/app`; Nautilus/Nemo
+gettext loading lives in `port/shell/nautilus/tortoisegit_i18n.py`. This project
+owns the shared language manifest, canonical shell labels, conversion tools
+and artifacts.
 
 Pipeline (inputs are read-only):
 
 ```
 port/{app,udiff,idiff,blame}/src  --lupdate6-->  ts/tortoisegit_<lang>.ts  <--po2ts--  Languages/Tortoise_<lang>.po
 ts/tortoisegit_<lang>.ts   --lrelease6-> qm/tortoisegit_<lang>.qm (+ qtbase_<lang>.qm copies) --install--> share/tortoisegit/translations/
+port/shell/i18n/labels.json + Languages/Tortoise_<lang>.po --po2shell/msgfmt--> shell-i18n/mo/<lang>/LC_MESSAGES/tortoisegit-shell.mo
+shell MO catalogs --install--> share/tortoisegit/shell-i18n/<lang>/LC_MESSAGES/tortoisegit-shell.mo
 ```
 
 ## Build, test, maintain
 
-Standalone CMake project (no compiler needed):
+Standalone CMake project (no compiler needed). Required tools are Python 3,
+Qt Linguist (`qt6-l10n-tools` / `qt6-qttools-devel`) and GNU gettext (`gettext`
+on Debian/Ubuntu and Fedora) for `msgfmt`.
 
 ```bash
 cmake -S port/translations -B build -G Ninja
-cmake --build build                 # 'translations_release': lrelease6 .qm artifacts + qtbase copies
-ctest --test-dir build              # pytest suite (validity, .qm production, converter, coverage honesty)
-cmake --install build --prefix /usr # artifacts -> /usr/share/tortoisegit/translations/
+cmake --build build                 # QM + qtbase copies + shell PO/MO artifacts
+ctest --test-dir build              # pytest suite (validity, QM/MO production, converters, coverage honesty)
+cmake --install build --prefix /usr # artifacts -> /usr/share/tortoisegit/{translations,shell-i18n}/
 ```
 
 CMake targets:
@@ -30,7 +36,9 @@ CMake targets:
 | `update_ts` | `lupdate6` over `port/{app,udiff,idiff,blame}/src` → refreshes all `ts/tortoisegit_<lang>.ts` (`-locations none -no-obsolete`, keeps existing translations) |
 | `import_po` | `scripts/po2ts.py` batch import of `Languages/Tortoise_<lang>.po` into `ts/` + regenerates `COVERAGE.md` |
 | `translations_release` (in `ALL`) | `lrelease6` per language → `build/qm/tortoisegit_<lang>.qm`; copies system `qtbase_<lang>.qm` when available (Debian: `qt6-translations-l10n`) |
-| `install` | installs all `.qm` into `share/tortoisegit/translations/` |
+| `shell_i18n_release` (in `ALL`) | `po2shell.py` + `msgfmt` → canonical shell PO and MO catalogs for every manifest language; never modifies source files |
+| `update_shell_desktop` | explicit maintainer target: regenerates all `Name[<lang>]` entries in the Dolphin servicemenu from the same catalogs |
+| `install` | installs app `.qm` into `share/tortoisegit/translations/` and shell `.mo` into `share/tortoisegit/shell-i18n/<lang>/LC_MESSAGES/` |
 
 WSL (TESTENV.md §2) helper scripts:
 
@@ -42,7 +50,10 @@ MSYS_NO_PATHCONV=1 wsl -d Debian -- bash /mnt/d/Repos/tortoise_git/TortoiseGit_A
 
 Maintenance flow: change a UI string in the port's Qt sources → run `update_ts`
 then `import_po` → review and commit `ts/*.ts` + `COVERAGE.md` together with
-the source change (CI fails on a stale template — tolerance 0).
+the source change (CI fails on a stale template — tolerance 0). Change a shell
+label or alias in `port/shell/i18n/labels.json` → run `update_shell_desktop` →
+review and commit the labels and Dolphin servicemenu together. Ordinary builds
+only write PO/MO files below the build directory.
 
 ## §B2 artifact contract (binding for Wave C app wiring / packaging)
 
@@ -51,10 +62,18 @@ the source change (CI fails on a stale template — tolerance 0).
 2. **Qt's own translations**: `qtbase_<lang>.qm` copied next to them from the
    system Qt translations when available (`qt6-translations-l10n` /
    `$QT_TRANSLATIONS_DIR`); silently skipped when the system has none.
-3. **Install location**: `$XDG_DATA_DIRS/tortoisegit/translations/`, realized
-   as `install(... DESTINATION share/tortoisegit/translations)` (with prefix
-   `/usr` or `/usr/local` that is inside the default `$XDG_DATA_DIRS`).
-4. Optional built-in fallback embedded as `:/translations` is allowed but not
+3. **Shell translations**: `tortoisegit-shell.mo` for every manifest language,
+   generated from the 18 canonical labels in `port/shell/i18n/labels.json`.
+   Upstream mnemonics are removed and ellipsis punctuation is normalized.
+   Fuzzy, empty, obsolete, plural and unmatched entries stay untranslated and
+   fall back to the canonical English msgid; no translations are invented.
+4. **App install location**: `$XDG_DATA_DIRS/tortoisegit/translations/`,
+   realized as `install(... DESTINATION share/tortoisegit/translations)`.
+5. **Shell install location**:
+   `$XDG_DATA_DIRS/tortoisegit/shell-i18n/<lang>/LC_MESSAGES/tortoisegit-shell.mo`.
+   Nautilus/Nemo search the per-user and system XDG data directories. Dolphin
+   uses the generated `Name[<lang>]` entries in its servicemenu instead.
+6. Optional built-in fallback embedded as `:/translations` is allowed but not
    implemented here; Wave C may add it.
 
 ## Current language coverage
@@ -145,11 +164,14 @@ work queue) — see "Matching rules" below.
 2. Run the maintenance script (or `cmake --build build --target update_ts`
    then `--target import_po`): this creates `ts/tortoisegit_<lang>.ts`,
    imports the upstream translations and refreshes `COVERAGE.md`.
-3. Rebuild (`translations_release`) — the new `tortoisegit_<lang>.qm` is
-   produced automatically; `qtbase_<lang>.qm` is copied if the system has it.
-4. Commit `languages.txt`, the new `ts/tortoisegit_<lang>.ts` and
-   `COVERAGE.md`, and update the coverage table in this README (the honesty
-   test enforces that all three stay in sync).
+3. Run `cmake --build build --target update_shell_desktop` to add the new
+   language's localized Dolphin action names.
+4. Rebuild (`translations_release` and `shell_i18n_release`) — the new app QM
+   and shell MO are produced automatically; `qtbase_<lang>.qm` is copied if
+   the system has it.
+5. Commit `languages.txt`, the new `ts/tortoisegit_<lang>.ts`,
+   `COVERAGE.md`, the Dolphin servicemenu and the coverage table in this
+   README (the honesty test enforces that the app coverage stays in sync).
 
 The manifest covers every upstream catalog. A test compares it with
 `Languages/Tortoise_*.po` so a newly added upstream catalog cannot be
@@ -169,7 +191,10 @@ silently omitted.
   idempotency, `--keep-existing`, CLI error handling.
 * `test_coverage_honesty.py` — `COVERAGE.md` and this README's table must
   match what the `.ts` files actually contain.
+* `test_shell_i18n.py` — canonical label consistency, mnemonic/ellipsis and
+  alias handling, fuzzy/empty/obsolete/plural fallback, readable MO production
+  for every manifest language, and byte-for-byte idempotent Dolphin regeneration.
 
-Tool-dependent tests skip with a clear warning when `lupdate`/`lrelease` are
-missing (CI installs `qt6-l10n-tools`/`qt6-tools-dev-tools`, so they always
-run there).
+Tool-dependent tests skip with a clear warning when `lupdate`/`lrelease` or
+`msgfmt` are missing (CI installs `qt6-l10n-tools`/`qt6-tools-dev-tools` and
+`gettext`, so they always run there).

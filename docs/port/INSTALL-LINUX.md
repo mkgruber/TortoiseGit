@@ -7,8 +7,8 @@ UI translations.  As of the **v0.2.0** release the release packages ship
 the complete product:
 
 * The context menus offer the TortoiseGit commands — About, Commit, Show
-  Log, Sync, Switch/Checkout, Merge, Rebase, Revert, Cleanup, Resolve,
-  Tag, Stash, Rename, Ignore, Export, Settings, plus Clone outside
+  Log, Revision Graph, Sync, Switch/Checkout, Merge, Rebase, Revert, Cleanup,
+  Resolve, Tag, Stash, Rename, Ignore, Export, Settings, plus Clone outside
   worktrees — for folders and files inside a git worktree.
 * They work exactly like the Windows Explorer integration: the file manager
   extension only *launches* the `tortoisegit` application; all git work is
@@ -20,8 +20,8 @@ the complete product:
 * The status cache daemon `tgitcached` + its `tgitcache` CLI answer
   status queries in milliseconds (optional systemd user unit included);
   the Nautilus/Nemo integration uses it to draw per-file status emblems.
-* The UI ships **translation catalogs**, covering every upstream
-  language (see section 2.5).
+* The app and shell action labels ship **translation catalogs**, covering
+  every upstream language (see section 2.5).
 * If the `tortoisegit` application is not installed, the integration degrades
   gracefully: Nautilus shows the entries disabled, Dolphin reports that the
   app is missing when you click one.
@@ -100,8 +100,9 @@ v0.2.0):
 | `tortoisemerge` | 3-way merge/conflict editor (TortoiseMerge replacement), usable as a `git mergetool` — see section 2.4 |
 | `tgitcache` | status cache CLI: `register`/`status`/`list`/`unregister`/`stop`; starts the daemon on demand |
 | `tgitcached` | the status cache daemon (unix socket + inotify + libgit2); optional systemd user unit shipped at `/usr/share/systemd/user/tgitcached.service` |
-| `tortoisegit_<lang>.qm` + `qtbase_<lang>.qm` | UI translations (all manifest languages) in `share/tortoisegit/translations/` — see section 2.5 |
-| shell integration files | Nautilus/Nemo extension, Dolphin servicemenus, `tortoisegit-menu.sh`, desktop entry, app icon, `tgit-*` overlay emblems |
+| `tortoisegit_<lang>.qm` + `qtbase_<lang>.qm` | App translations (all manifest languages) in `share/tortoisegit/translations/` — see section 2.5 |
+| `tortoisegit-shell.mo` | Shell action-label translations (all manifest languages) in `share/tortoisegit/shell-i18n/<lang>/LC_MESSAGES/` — see section 2.5 |
+| shell integration files | Nautilus/Nemo extensions and gettext runtime, localized Dolphin servicemenus, `tortoisegit-menu.sh`, desktop entry, app icon, `tgit-*` overlay emblems |
 
 **What the package installs** (the system-wide layout, identical to an
 `install.sh --system --prefix /usr` install plus the built binaries):
@@ -118,9 +119,12 @@ v0.2.0):
 /usr/bin/tortoisegit-menu.sh
 /usr/lib/<triplet-or-lib64>/libtgitcore.so.0[.2.0]
 /usr/share/tortoisegit/translations/tortoisegit_<lang>.qm   (+ qtbase_<lang>.qm)
+/usr/share/tortoisegit/shell-i18n/<lang>/LC_MESSAGES/tortoisegit-shell.mo
 /usr/share/systemd/user/tgitcached.service
 /usr/share/nautilus-python/extensions/tortoisegit_nautilus.py
+/usr/share/nautilus-python/extensions/tortoisegit_i18n.py
 /usr/share/nemo-python/extensions/tortoisegit_nautilus.py
+/usr/share/nemo-python/extensions/tortoisegit_i18n.py
 /usr/share/kio/servicemenus/org.tortoisegit.servicemenu.desktop      (KDE Plasma 6)
 /usr/share/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop   (Dolphin >= 20.04)
 /usr/share/applications/tortoisegit.desktop
@@ -154,7 +158,9 @@ This installs, without sudo:
 
 ```
 ~/.local/share/nautilus-python/extensions/tortoisegit_nautilus.py
+~/.local/share/nautilus-python/extensions/tortoisegit_i18n.py
 ~/.local/share/nemo-python/extensions/tortoisegit_nautilus.py
+~/.local/share/nemo-python/extensions/tortoisegit_i18n.py
 ~/.local/share/kio/servicemenus/org.tortoisegit.servicemenu.desktop        (KDE Plasma 6)
 ~/.local/share/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop    (Dolphin >= 20.04)
 ~/.local/share/applications/tortoisegit.desktop
@@ -162,20 +168,34 @@ This installs, without sudo:
 ~/.local/bin/tortoisegit-menu.sh
 ```
 
+The integration installer does not compile translation catalogs. To install
+the app QM and shell MO catalogs for the same user prefix, install Qt Linguist
+and gettext, then run:
+
+```bash
+cmake -S port/translations -B "$HOME/build/tgit-translations" -G Ninja
+cmake --build "$HOME/build/tgit-translations"
+cmake --install "$HOME/build/tgit-translations" --prefix "$HOME/.local"
+```
+
 ### 2.2 System-wide install
 
     sudo sh port/packaging/install.sh --system
 
-Installs the same set below `/usr/local` (override with `--prefix DIR`).
+Installs the same integration set below `/usr/local` (override with
+`--prefix DIR`). Install the catalogs built in section 2.1 with a matching
+prefix, for example `sudo cmake --install "$HOME/build/tgit-translations"
+--prefix /usr/local`.
 
 ### 2.3 Manual install (file-manager specific)
 
 If you prefer to place files yourself:
 
-* **Nautilus:** copy `port/shell/nautilus/tortoisegit_nautilus.py` to
+* **Nautilus:** copy both `port/shell/nautilus/tortoisegit_nautilus.py` and
+  `port/shell/nautilus/tortoisegit_i18n.py` to
   `~/.local/share/nautilus-python/extensions/` (or
   `/usr/share/nautilus-python/extensions/` system-wide) and restart Files.
-* **Nemo:** the same file goes to `~/.local/share/nemo-python/extensions/`.
+* **Nemo:** the same two files go to `~/.local/share/nemo-python/extensions/`.
 * **Dolphin:** copy `port/shell/servicemenus/org.tortoisegit.servicemenu.desktop`
   to `~/.local/share/kio/servicemenus/` (Plasma 6) **and/or**
   `~/.local/share/dolphin/servicemenus/` (Plasma 5 / Dolphin >= 20.04), plus
@@ -211,20 +231,30 @@ toolbar buttons or by hand, then **Save** and close.
 > remove every conflict block (the status bar counts them) before saving,
 > or re-run `git mergetool` afterwards.
 
-### 2.5 Languages (UI translations)
+### 2.5 Languages (app and shell-menu translations)
 
-The package ships **UI translations**, compiled from the port's catalogs
-for every upstream `Languages/Tortoise_*.po` file, plus Qt's own translated
-standard dialogs (`qtbase_*.qm`) when the distribution provides them. They
-install to `/usr/share/tortoisegit/translations/`, which is inside the
-default `$XDG_DATA_DIRS` search path: the app's language picker (settings
-dialog, General tab) discovers them there without any configuration.
+The package ships app translations compiled from the port's catalogs for every
+upstream `Languages/Tortoise_*.po` file, plus Qt's own translated standard
+dialogs (`qtbase_*.qm`) when the distribution provides them. They install to
+`/usr/share/tortoisegit/translations/`. Shell action labels install as
+`tortoisegit-shell.mo` below
+`/usr/share/tortoisegit/shell-i18n/<lang>/LC_MESSAGES/`, and the Dolphin
+servicemenu carries localized `Name[<lang>]` entries. Both locations are
+inside the default XDG data search path.
 
-Select the language in the `tortoisegit` settings dialog — the choice is
-stored in the `tortoisegit.language` git config key; pick "System default"
-to follow the desktop locale. The language is applied after restarting the
-app. New upstream languages are one-line additions to
-`port/translations/languages.txt` (see `port/translations/README.md`).
+Select the app language in the `tortoisegit` settings dialog — the choice is
+stored in the `tortoisegit.language` git config key; pick "System default" to
+follow the desktop locale. Nautilus/Nemo use the same repository/global key
+for their action labels, then fall back to the system locale. Restart the app
+and the file manager after changing the setting. Serbian script locales map to
+the same `@latin` and `@Cyrl` catalogs as the app.
+
+Dolphin's static desktop entries follow the KDE session locale rather than
+reading `tortoisegit.language` dynamically. For both file managers, missing,
+fuzzy or unmatched upstream entries fall back to English; no machine-invented
+translations are used. New upstream languages are one-line additions to
+`port/translations/languages.txt` plus regeneration of the Dolphin entries
+(see `port/translations/README.md`).
 
 ### 2.6 Upgrading from 0.1.0
 
@@ -266,6 +296,7 @@ sudo dnf install tortoisegit-0.2.0-fedora43.x86_64.rpm
    TortoiseGit >
      Commit...
      Show Log...
+     Revision Graph...
      Sync...
      Switch/Checkout...
      Merge...
@@ -321,8 +352,9 @@ sudo dnf install tortoisegit-0.2.0-fedora43.x86_64.rpm
     # the status cache daemon answers queries (auto-starts on demand)
     tgitcache register ~/myrepo && tgitcache status ~/myrepo
 
-    # the tools are on PATH (translations live in
-    # /usr/share/tortoisegit/translations/)
+    # the tools are on PATH (app translations live in
+    # /usr/share/tortoisegit/translations/ and shell catalogs in
+    # /usr/share/tortoisegit/shell-i18n/)
     command -v tortoiseudiff tortoiseidiff tortoiseblame
 
 ## 4. Troubleshooting
@@ -334,7 +366,8 @@ sudo dnf install tortoisegit-0.2.0-fedora43.x86_64.rpm
   import errors for broken extensions.
 * Are you inside a git worktree?  The entries only show inside worktrees
   (test with `git -C <folder> rev-parse --show-toplevel`).
-* Check the file is in place: `ls ~/.local/share/nautilus-python/extensions/`.
+* Check both extension files are in place:
+  `ls ~/.local/share/nautilus-python/extensions/tortoisegit_*.py`.
 
 **The submenu appears but all entries are greyed out (Nautilus).**
 The `tortoisegit` binary is not found on the PATH *of the Nautilus process*.
