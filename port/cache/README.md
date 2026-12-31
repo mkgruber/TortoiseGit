@@ -55,7 +55,8 @@ detection — identical to `tgit status --porcelain`).
 Subcommands: `status <path>`, `register <path>`, `unregister <path>`,
 `list [--porcelain]`, `stop`. `register`/`unregister`/`status` start the
 daemon on demand; `list` reads the registry file and works offline;
-`stop` is idempotent (exit 0 when nothing runs).
+`stop` is idempotent (exit 0 when nothing runs) and waits up to 5 seconds
+for the daemon to exit before reporting success.
 
 ## Registration model
 
@@ -117,7 +118,8 @@ poll() ──┬─ listen socket  → accept, read one JSON request line,
   the lock makes concurrent auto-starts safe (losers wait for the
   winner's socket).
 * **Graceful stop**: `tgitcache stop` (protocol op) or SIGTERM/SIGINT;
-  the daemon flushes the registry, removes its socket and exits 0.
+  the daemon flushes the registry, removes its socket and exits 0. The CLI
+  waits for that exit, so callers can safely clean up its runtime state.
 
 ## Protocol
 
@@ -205,6 +207,9 @@ tgitcached.service` (see the file header).
   a direct libtgitcore status, inotify-driven incremental refresh
   (write/stage/nested-dir/delete), staleness-forced refresh, snapshot
   LRU, restart resilience, stop op, malformed protocol handling.
+* **CLI shutdown integration test** (`tests/integration_stop.py`, run by
+  CTest): a fake daemon acknowledges `stop` before finishing its exit, and
+  the test asserts that the CLI does not return until shutdown completes.
 * **Shell integration script** (`scripts/integration.sh`, run by CI):
   creates a temp repo, registers it, and after each mutation (untracked
   files, modify, stage, staged rename, delete, staged delete, merge
