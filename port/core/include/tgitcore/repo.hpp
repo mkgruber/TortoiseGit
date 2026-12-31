@@ -3,7 +3,7 @@
 // Copyright (C) 2025-2026 - TortoiseGit / port contributors
 // License: GPL-2.0-or-later (same as upstream TortoiseGit)
 //
-// Repository access and worktree discovery.
+// Repository creation, access and worktree discovery.
 //
 // The admin-dir helpers port the logic of upstream src/Git/GitAdminDir.cpp
 // to POSIX paths: walking up from a path looking for `.git` (directory or
@@ -67,6 +67,14 @@ private:
 
 namespace repo
 {
+	struct InitOptions
+	{
+		bool bare = false;
+		std::string initial_branch;
+	};
+
+	Result<Repository> init(const std::string& path, const InitOptions& options = {});
+
 	/// Finds the working tree root for any path inside a worktree
 	/// (`git rev-parse --show-toplevel` semantics). Returns a NotFound
 	/// error when no enclosing repository exists. The start path does not

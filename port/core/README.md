@@ -67,7 +67,8 @@ in the `docker` job of `.github/workflows/port-core.yml`.
 |---|---|
 | `error.hpp` | the error model (below) |
 | `process.hpp` | run external programs, capture stdout/stderr/exit code |
-| `repo.hpp` | worktree discovery + admin-dir helpers (ported from `src/Git/GitAdminDir.cpp`), `Repository` RAII wrapper |
+| `repo.hpp` | repository init (worktree/bare + initial branch), worktree discovery + admin-dir helpers (ported from `src/Git/GitAdminDir.cpp`), `Repository` RAII wrapper |
+| `index.hpp` | add, remove and reset via the git CLI, including recursive pathspecs and path-limited mixed reset |
 | `status.hpp` | working tree + index status (libgit2 and porcelain-v2 CLI parser) |
 | `log.hpp` | commit history (`RevisionEntry`, mirroring `src/Git/GitRev.h`) |
 | `branch.hpp` | list/create (libgit2), switch/delete (git CLI) |
@@ -90,6 +91,15 @@ in the `docker` job of `.github/workflows/port-core.yml`.
 
 Each header documents which side (libgit2 vs CLI) implements what and
 why, where that mirrors an upstream `src/Git` component.
+
+`repo::init` uses libgit2. `add_paths`, `remove_paths` and
+`reset_repository` deliberately use the git CLI: this preserves Git's exact
+recursive pathspec matching, unmatched-path errors, ignore rules, removal
+safety checks and path-limited reset behavior. The existing `stage()` and
+`commit()` hot paths remain libgit2-based. Removal requires `--recursive`
+for directories, and only mixed reset accepts path filters. As with
+`git reset --hard`, hard reset restores tracked content but does not delete
+untracked files.
 
 ## Error model
 
@@ -125,6 +135,10 @@ tgit <command> [options] [--] [paths]
 
 | Command | Purpose |
 |---|---|
+| `tgit init [path] [--bare] [--initial-branch <name>]` | create a worktree or bare repository |
+| `tgit add --all`, `tgit add [--] <path>...` | stage new, modified and deleted paths (`-A` is the `--all` alias) |
+| `tgit remove [--cached] [--force] [--recursive] [--] <path>...` | remove paths (`rm` alias); `--cached` keeps worktree files, directories require `--recursive`/`-r` |
+| `tgit reset [--soft\|--mixed\|--hard] [target] [-- <path>...]` | reset (default mixed `HEAD`); only mixed mode accepts path filters |
 | `tgit status [path]` | grouped human status listing |
 | `tgit log [-n N] [--all] [--range A..B] [-- path]` | history, newest first |
 | `tgit branch [--all]`, `--create`, `--switch`, `--delete [--force]` | branch management (`tgit switch <name>` is an alias) |
@@ -195,6 +209,11 @@ ctest --test-dir build --output-on-failure
   force, `-d`, `-x`), submodule list/deinit/init/update with local
   temp sources, and worktree listing (main, linked, detached, locked,
   bare).
+- Repository init and index operations: nested worktree and bare init with
+  initial branches, invalid branch names, recursive add with modifications
+  and deletions, unmatched/unsafe pathspecs, cached/forced/recursive remove,
+  soft/mixed/hard reset, path-limited mixed reset and CLI human/JSON output
+  and exit codes.
 - Hermetic: the suite redirects `HOME` to a temp directory and sets
   `GIT_CONFIG_NOSYSTEM=1`, so it never touches your real repositories
   or global git config. No network access needed (clone/fetch tests
