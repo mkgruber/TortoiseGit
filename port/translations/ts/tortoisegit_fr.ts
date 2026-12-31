@@ -1461,11 +1461,6 @@ This cannot be undone.</source>
         <translation>Statut</translation>
     </message>
     <message>
-        <source>Stage a path to mark it resolved. &quot;Open in merge tool&quot; runs the merge tool configured in Settings (merge.tool) via git mergetool; the TortoiseMerge port is planned for a later wave.</source>
-        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Stage</source>
         <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
         <translation type="unfinished"></translation>
@@ -1555,6 +1550,26 @@ This cannot be undone.</source>
     </message>
     <message>
         <source>Merge tool failed (exit code %1).</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open a conflict in TortoiseMerge or the configured merge tool, then stage the path to mark it resolved. TortoiseMerge writes the working-tree file when you save.</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open in TortoiseMerge</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>TortoiseMerge could not be opened</source>
+        <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened &apos;%1&apos; in TortoiseMerge. Save the resolution, then mark the path resolved.</source>
         <translatorcomment>TODO: no upstream .po match for this source string</translatorcomment>
         <translation type="unfinished"></translation>
     </message>
