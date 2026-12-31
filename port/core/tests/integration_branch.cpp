@@ -66,8 +66,10 @@ TEST_CASE("branch: create refuses duplicates", "[integration][branch]")
 	TestRepo repo;
 	repo.commit("c1", {{"a.txt", "1\n"}});
 	REQUIRE(create_branch(repo.repo(), "feature"));
-	CHECK_FALSE(create_branch(repo.repo(), "feature"));
-	CHECK(create_branch(repo.repo(), "feature2").error().kind == ErrorKind::InvalidArgument);
+	const auto duplicate = create_branch(repo.repo(), "feature");
+	REQUIRE_FALSE(duplicate);
+	CHECK(duplicate.error().kind == ErrorKind::InvalidArgument);
+	CHECK(create_branch(repo.repo(), "feature2"));
 }
 
 TEST_CASE("branch: create from an explicit start ref", "[integration][branch]")
