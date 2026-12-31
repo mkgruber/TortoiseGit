@@ -173,6 +173,19 @@ class TestSystemMode:
         assert result.returncode == 2
 
 
+class TestTranslationManifest:
+    def test_packaging_checks_use_shared_manifest(self):
+        manifest = os.path.join(REPO_ROOT, "port", "translations", "languages.txt")
+        assert os.path.isfile(manifest)
+        with open(manifest, encoding="utf-8") as handle:
+            assert any(line.strip() for line in handle)
+
+        with open(os.path.join(PACKAGING, "scripts", "lib.sh"), encoding="utf-8") as handle:
+            assert 'done < "$TGIT_LANGUAGES_FILE"' in handle.read()
+        with open(os.path.join(PACKAGING, "scripts", "smoke-test-installed.sh"), encoding="utf-8") as handle:
+            assert 'done < "$languages_file"' in handle.read()
+
+
 class TestShellQuality:
     def all_scripts(self):
         scripts = []

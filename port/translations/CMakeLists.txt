@@ -9,9 +9,11 @@ project(tortoisegit_translations
 # Languages (one upstream catalog code per line in languages.txt). CMake,
 # the tests and the packaging checks all consume this same manifest.
 # ---------------------------------------------------------------------------
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/languages.txt")
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/languages.txt" _default_languages)
 set(TORTOISEGIT_TRANSLATION_LANGUAGES "${_default_languages}" CACHE STRING
-    "Translation languages to maintain (upstream Languages/Tortoise_<lang>.po)")
+    "Translation languages to maintain (upstream Languages/Tortoise_<lang>.po)" FORCE)
 
 # ---------------------------------------------------------------------------
 # Tool discovery.

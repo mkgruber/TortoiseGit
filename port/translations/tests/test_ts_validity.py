@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from conftest import LANGUAGES, PO_DIR
+from conftest import LANGUAGES, LANGUAGES_FILE, PO_DIR
 
 ALLOWED_TRANSLATION_TYPES = {None, "unfinished", "vanished", "obsolete"}
 
@@ -38,6 +38,8 @@ def all_keys(root):
 
 
 def test_language_manifest_matches_upstream_catalogs():
+    with open(LANGUAGES_FILE, "rb") as manifest:
+        assert b"\r" not in manifest.read(), "manifest must use LF line endings for POSIX readers"
     expected = sorted(
         name[len("Tortoise_"):-len(".po")]
         for name in os.listdir(PO_DIR)

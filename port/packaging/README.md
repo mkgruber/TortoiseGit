@@ -33,10 +33,10 @@ package containing the complete v0.2.0 binary set — the Qt app
 (`tortoisegit`), the `tgit` CLI, `libtgitcore.so.0`, the satellite tools
 (`tortoiseudiff`, `tortoiseidiff`, `tortoiseblame`, `tortoisemerge`), the
 status cache (`tgitcache` CLI + `tgitcached` daemon with its optional
-systemd user unit), the `.qm` translations (de/es/fr/ru + Qt's own qtbase
-copies where the distro ships them), and the complete shell integration —
-the fewest moving parts that install cleanly (a `-core` split would only
-add cross-package version constraints with no benefit).
+systemd user unit), the `.qm` translations (all manifest languages +
+Qt's own qtbase copies where the distro ships them), and the complete
+shell integration — the fewest moving parts that install cleanly (a `-core`
+split would only add cross-package version constraints with no benefit).
 
 **Built per distro, deps computed per distro.** Every package is built
 inside a container of the target distro, so the binaries and the
@@ -166,6 +166,6 @@ gate CI applies.
 Further work: more distributions (openSUSE once Qt6 devel files are
 published for it), AppImage / Flatpak bundling of the Qt app, a complete
 themed icon set (16-48 px menu icons, overlay icons via the Nautilus
-emblem API), and more translation languages (the `Languages/*.po` reuse
-pipeline is in place — de/es/fr/ru ship today; adding a language is a
-one-line CMake change, see `port/translations/README.md`).
+emblem API), better translation coverage, and newly added upstream
+languages (every current `Languages/*.po` catalog is included; adding one is
+a one-line manifest change, see `port/translations/README.md`).

@@ -151,8 +151,8 @@ work queue) — see "Matching rules" below.
    `COVERAGE.md`, and update the coverage table in this README (the honesty
    test enforces that all three stay in sync).
 
-The manifest currently covers all **37** upstream catalogs. A test compares
-it with `Languages/Tortoise_*.po` so a newly added upstream catalog cannot be
+The manifest covers every upstream catalog. A test compares it with
+`Languages/Tortoise_*.po` so a newly added upstream catalog cannot be
 silently omitted.
 
 ## Tests (`tests/`, pytest)

@@ -42,6 +42,9 @@ pass() {
 
 [ $# -le 1 ] || { printf 'usage: smoke-test-installed.sh [expected-version]\n' >&2; exit 2; }
 expected=${1:-}
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+languages_file="$script_dir/../../translations/languages.txt"
+[ -r "$languages_file" ] || fail "translation manifest missing: $languages_file"
 
 # --- 1. package registered + version consistent ---------------------------
 ver=''
@@ -171,16 +174,22 @@ do
 done
 pass "all shell-integration files present at their install paths (incl. the tgit-* emblems and the systemd user unit)"
 
-# Translations (section B2 contract): every language of the starting set
-# must be installed where the app's language picker discovers them; Qt's
-# own qtbase copies ride along when the build distro had them.
+# Translations (section B2 contract): every manifest language must be
+# installed where the app's language picker discovers them; Qt's own qtbase
+# copies ride along when the build distro had them.
 translations_dir=/usr/share/tortoisegit/translations
-for lang in de es fr ru; do
+app_qm_count=0
+while IFS= read -r lang; do
+    [ -n "$lang" ] || continue
     [ -s "$translations_dir/tortoisegit_$lang.qm" ] \
         || fail "app translation missing: $translations_dir/tortoisegit_$lang.qm"
-done
+    app_qm_count=$((app_qm_count + 1))
+done < "$languages_file"
+installed_app_count=$(find "$translations_dir" -type f -name 'tortoisegit_*.qm' -print | wc -l)
+[ "$installed_app_count" -eq "$app_qm_count" ] \
+    || fail "expected $app_qm_count app translations, found $installed_app_count"
 qm_count=$(find "$translations_dir" -type f -name '*.qm' -print | wc -l)
-pass "$qm_count .qm files installed under $translations_dir (incl. qtbase copies)"
+pass "$app_qm_count app translations and $qm_count total .qm files installed under $translations_dir"
 
 lib=$(find /usr/lib /usr/lib64 -name 'libtgitcore.so.0*' -print 2>/dev/null | sed -n '1p')
 [ -n "$lib" ] || fail "libtgitcore.so.0* not found under /usr/lib or /usr/lib64"

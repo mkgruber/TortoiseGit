@@ -20,8 +20,8 @@ the complete product:
 * The status cache daemon `tgitcached` + its `tgitcache` CLI answer
   status queries in milliseconds (optional systemd user unit included);
   the Nautilus/Nemo integration uses it to draw per-file status emblems.
-* The UI ships translated into German, Spanish, French and Russian
-  (see section 2.5).
+* The UI ships **translation catalogs**, covering every upstream
+  language (see section 2.5).
 * If the `tortoisegit` application is not installed, the integration degrades
   gracefully: Nautilus shows the entries disabled, Dolphin reports that the
   app is missing when you click one.
@@ -100,7 +100,7 @@ v0.2.0):
 | `tortoisemerge` | 3-way merge/conflict editor (TortoiseMerge replacement), usable as a `git mergetool` — see section 2.4 |
 | `tgitcache` | status cache CLI: `register`/`status`/`list`/`unregister`/`stop`; starts the daemon on demand |
 | `tgitcached` | the status cache daemon (unix socket + inotify + libgit2); optional systemd user unit shipped at `/usr/share/systemd/user/tgitcached.service` |
-| `tortoisegit_<lang>.qm` + `qtbase_<lang>.qm` | UI translations (de/es/fr/ru) in `share/tortoisegit/translations/` — see section 2.5 |
+| `tortoisegit_<lang>.qm` + `qtbase_<lang>.qm` | UI translations (all manifest languages) in `share/tortoisegit/translations/` — see section 2.5 |
 | shell integration files | Nautilus/Nemo extension, Dolphin servicemenus, `tortoisegit-menu.sh`, desktop entry, app icon, `tgit-*` overlay emblems |
 
 **What the package installs** (the system-wide layout, identical to an
@@ -213,19 +213,18 @@ toolbar buttons or by hand, then **Save** and close.
 
 ### 2.5 Languages (UI translations)
 
-The package ships the UI translations compiled from the port's own
-catalogues — currently **German (de), Spanish (es), French (fr) and
-Russian (ru)** — plus Qt's own translated standard dialogs (`qtbase_*.qm`)
-when the distribution provides them.  They install to
-`/usr/share/tortoisegit/translations/`, which is inside the default
-`$XDG_DATA_DIRS` search path: the app's language picker (settings dialog,
-General tab) discovers them there without any configuration.
+The package ships **UI translations**, compiled from the port's catalogs
+for every upstream `Languages/Tortoise_*.po` file, plus Qt's own translated
+standard dialogs (`qtbase_*.qm`) when the distribution provides them. They
+install to `/usr/share/tortoisegit/translations/`, which is inside the
+default `$XDG_DATA_DIRS` search path: the app's language picker (settings
+dialog, General tab) discovers them there without any configuration.
 
 Select the language in the `tortoisegit` settings dialog — the choice is
 stored in the `tortoisegit.language` git config key; pick "System default"
-to follow the desktop locale.  The language is applied after restarting
-the app.  More languages are one-line additions to the port's i18n
-pipeline (see `port/translations/README.md`).
+to follow the desktop locale. The language is applied after restarting the
+app. New upstream languages are one-line additions to
+`port/translations/languages.txt` (see `port/translations/README.md`).
 
 ### 2.6 Upgrading from 0.1.0
 
@@ -381,6 +380,6 @@ same directories are untouched.
 
 Ahead of the port: AppImage/Flatpak bundles, packaging for further
 distributions (e.g. openSUSE once Qt6 development files are available
-there — see `port/packaging/README.md`), more translation languages
-(see section 2.5), and continued Windows/macOS CI builds of the Qt app
-and core.
+there — see `port/packaging/README.md`), better translation coverage and
+newly added upstream languages (see section 2.5), and continued
+Windows/macOS CI builds of the Qt app and core.

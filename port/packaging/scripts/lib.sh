@@ -14,6 +14,7 @@ if [ -z "${SCRIPT_DIR:-}" ]; then
     exit 1
 fi
 SRC_DIR=$(cd -- "$SCRIPT_DIR/../../.." && pwd)
+TGIT_LANGUAGES_FILE="$SRC_DIR/port/translations/languages.txt"
 
 # --- small helpers ---------------------------------------------------------
 tgit_die() {
@@ -164,10 +165,12 @@ tgit_build_and_stage() {
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DTORTOISEGIT_LRELEASE="$lrelease_bin" || return 1
     cmake --build "$TGIT_PKG_WORKDIR/build-translations" --parallel "$TGIT_PKG_JOBS" || return 1
-    for lang in de es fr ru; do
+    [ -r "$TGIT_LANGUAGES_FILE" ] || tgit_die "translation manifest missing: $TGIT_LANGUAGES_FILE"
+    while IFS= read -r lang; do
+        [ -n "$lang" ] || continue
         [ -s "$TGIT_PKG_WORKDIR/build-translations/qm/tortoisegit_$lang.qm" ] \
             || tgit_die "tortoisegit_$lang.qm was not built -- is lrelease installed? (Debian/Ubuntu: qt6-l10n-tools; Fedora: qt6-qttools)"
-    done
+    done < "$TGIT_LANGUAGES_FILE"
 
     printf '== Staging into %s\n' "$staging"
     rm -rf -- "$staging"
@@ -240,13 +243,15 @@ tgit_build_and_stage() {
     done
     find "$staging/usr" \( -name 'libtgitcore.so.0*' \) -print | grep -q . \
         || tgit_die "libtgitcore.so.0 missing from the staging tree"
-    # Translations (section B2): every language of the starting set must be
-    # staged; Qt's own qtbase copies are optional per distro (skipped where
-    # the build system has none) and only counted here.
-    for lang in de es fr ru; do
+    # Translations (section B2): every manifest language must be staged;
+    # Qt's own qtbase copies are optional per distro and only counted here.
+    app_qm=0
+    while IFS= read -r lang; do
+        [ -n "$lang" ] || continue
         [ -s "$staging/usr/share/tortoisegit/translations/tortoisegit_$lang.qm" ] \
             || tgit_die "staged translation missing: tortoisegit_$lang.qm"
-    done
+        app_qm=$((app_qm + 1))
+    done < "$TGIT_LANGUAGES_FILE"
     qtbase_qm=$(find "$staging/usr/share/tortoisegit/translations" -type f -name 'qtbase_*.qm' -print 2>/dev/null | wc -l)
-    printf '   translations staged: 4 app .qm + %s qtbase .qm copies\n' "$qtbase_qm"
+    printf '   translations staged: %s app .qm + %s qtbase .qm copies\n' "$app_qm" "$qtbase_qm"
 }
