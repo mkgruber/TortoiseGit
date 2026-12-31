@@ -329,8 +329,11 @@ The language resolves as: `git config tortoisegit.language` (merged
 repo+global — repo-local overrides global, like every other Settings
 value) when its catalog exists, otherwise the system locale's first
 language with an available catalog; the untranslated English source is the
-fallback. The Settings → General "Language" combo enumerates the installed
-catalogs ("System default" = config unset), persists the choice into
+fallback. Gettext modifier catalogs such as `sr@Cyrl` and `sr@latin` are
+supported; locale scripts `Cyrl` and `Latn` select their corresponding
+modifier catalog before trying a generic language catalog. The Settings →
+General "Language" combo enumerates the installed catalogs ("System default"
+= config unset), persists the choice into
 `tortoisegit.language` through `git config` and shows the restart hint —
 the translation is applied on the next start, matching the upstream
 TortoiseGit behavior (no live retranslation of open dialogs).

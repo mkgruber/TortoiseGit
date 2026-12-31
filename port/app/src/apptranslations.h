@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QLocale>
 #include <QString>
 #include <QStringList>
 
@@ -42,16 +43,18 @@ public:
     static QStringList availableLanguages();
     // Absolute path of tortoisegit_<lang>.qm / qtbase_<lang>.qm in the
     // first search dir that has it; empty when the catalog does not exist.
-    // A language must match [A-Za-z0-9_-]+ (it becomes part of a path).
+    // Language and optional gettext modifier codes are validated before
+    // becoming part of a path (for example sr@Cyrl and sr@latin).
     static QString catalogPath(const QString &language);
     static QString qtBaseCatalogPath(const QString &language);
 
     // ---- language resolution
     // The configured language from git config (may be empty = unset).
     static QString languageFromGit(const GitService &git);
-    // The system locale's first language that has an available catalog,
-    // with the plain English source as fallback (empty result).
-    static QString systemLanguage();
+    // The locale's first language that has an available catalog, with the
+    // plain English source as fallback (empty result). The optional locale
+    // argument allows deterministic tests; the default is the system locale.
+    static QString systemLanguage(const QLocale &locale = QLocale::system());
     // The language to install: the configured one when its catalog exists,
     // otherwise the system language.
     static QString effectiveLanguage(const GitService &git);
