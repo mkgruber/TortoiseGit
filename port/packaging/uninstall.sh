@@ -60,7 +60,9 @@ fi
 
 FILES='
 nautilus-python/extensions/tortoisegit_nautilus.py
+nautilus-python/extensions/tortoisegit_i18n.py
 nemo-python/extensions/tortoisegit_nautilus.py
+nemo-python/extensions/tortoisegit_i18n.py
 kio/servicemenus/org.tortoisegit.servicemenu.desktop
 dolphin/servicemenus/org.tortoisegit.servicemenu.desktop
 applications/tortoisegit.desktop

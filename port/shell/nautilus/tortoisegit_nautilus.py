@@ -13,12 +13,12 @@ consume the cache CLI (ROADMAP-PHASE2.md section 5.2).
 Context menu
 ------------
 
-Inside a git worktree the "TortoiseGit" submenu offers the seventeen Wave-B
-commands (``COMMANDS`` plus ``CLONE_COMMAND``), ordered in the same groups
-upstream TortoiseProc uses (nautilus-python exposes no menu separators, so
-the upstream separator groups appear as ordered blocks):
+The "TortoiseGit" submenu offers eighteen total commands: seventeen
+worktree commands in ``COMMANDS`` plus ``CLONE_COMMAND``, ordered in the
+same groups upstream TortoiseProc uses (nautilus-python exposes no menu
+separators, so the upstream separator groups appear as ordered blocks):
 
-    Commit...      Show Log...   Sync...
+    Commit...      Show Log...   Revision Graph...  Sync...
     Switch/Checkout...  Merge...  Rebase...  Revert...  Cleanup
     Resolve...     Tag...        Stash...
     Rename...      Ignore...     Export...
@@ -75,6 +75,7 @@ and by nemo-python from ``nemo-python/extensions``;
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -91,13 +92,25 @@ APP_BINARY = "tortoisegit"
 #: Name of the status cache client binary (ROADMAP-PHASE2.md section 5.2).
 TGITCACHE_BINARY = "tgitcache"
 
+_I18N_SPEC = importlib.util.spec_from_file_location(
+    "tortoisegit_shell_i18n_runtime",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "tortoisegit_i18n.py"),
+)
+_I18N_RUNTIME = importlib.util.module_from_spec(_I18N_SPEC)
+_I18N_SPEC.loader.exec_module(_I18N_RUNTIME)
+_SHELL_I18N = _I18N_RUNTIME.ShellI18n()
+
+
+def _translate(label, path):
+    return _SHELL_I18N.for_path(path).gettext(label)
+
+
 #: Commands shown in the submenu inside a git worktree, in display order.
 #: (command name passed to ``tortoisegit --command``, user visible label).
-#: The five Phase 1 commands plus the twelve Wave A app commands
-#: (ROADMAP-PHASE2.md section 5.1).
 COMMANDS = (
     ("commit", "Commit..."),
     ("log", "Show Log..."),
+    ("revisiongraph", "Revision Graph..."),
     ("sync", "Sync..."),
     ("switch", "Switch/Checkout..."),
     ("merge", "Merge..."),
@@ -181,6 +194,7 @@ _TIPS = {
     "about": "Show the About dialog",
     "commit": "Open the commit dialog for this worktree",
     "log": "Show the revision log of this worktree",
+    "revisiongraph": "Show the revision graph of this worktree",
     "sync": "Pull, fetch and push this worktree",
     "settings": "Open the TortoiseGit settings",
     "clone": "Clone a repository into this folder",
@@ -653,7 +667,7 @@ class TortoiseGitMenuProvider(GObject.GObject, FM.MenuProvider):
         for command, label in (CLONE_COMMAND, ("about", "About")):
             item = FM.MenuItem(
                 name="TortoiseGit::" + command,
-                label=label,
+                label=_translate(label, directory),
                 tip=self._tip(command, enabled),
                 icon=ICON_NAME,
             )
@@ -694,7 +708,7 @@ class TortoiseGitMenuProvider(GObject.GObject, FM.MenuProvider):
                          or single_file)
             item = FM.MenuItem(
                 name="TortoiseGit::" + command,
-                label=label,
+                label=_translate(label, worktree),
                 tip=self._tip(command, enabled),
                 icon=ICON_NAME,
             )

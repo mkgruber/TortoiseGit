@@ -80,13 +80,14 @@ else
 fi
 
 EXTENSION=$SHELL_DIR/nautilus/tortoisegit_nautilus.py
+I18N_MODULE=$SHELL_DIR/nautilus/tortoisegit_i18n.py
 SERVICEMENU=$SHELL_DIR/servicemenus/org.tortoisegit.servicemenu.desktop
 MENU_HELPER=$SHELL_DIR/bin/tortoisegit-menu.sh
 EMBLEM_DIR=$SHELL_DIR/icons/hicolor/scalable/emblems
 APP_DESKTOP=$SCRIPT_DIR/tortoisegit.desktop
 APP_ICON=$SCRIPT_DIR/icons/hicolor/256x256/apps/tortoisegit.png
 
-for f in "$EXTENSION" "$SERVICEMENU" "$MENU_HELPER" "$APP_DESKTOP" "$APP_ICON"; do
+for f in "$EXTENSION" "$I18N_MODULE" "$SERVICEMENU" "$MENU_HELPER" "$APP_DESKTOP" "$APP_ICON"; do
     if [ ! -f "$f" ]; then
         printf 'install.sh: missing source file: %s\n' "$f" >&2
         exit 1
@@ -122,6 +123,8 @@ printf 'Installing TortoiseGit shell integration (%s mode)\n' "$mode"
 
 install_file "$EXTENSION" "$DATA_DIR/nautilus-python/extensions/tortoisegit_nautilus.py"
 install_file "$EXTENSION" "$DATA_DIR/nemo-python/extensions/tortoisegit_nautilus.py"
+install_file "$I18N_MODULE" "$DATA_DIR/nautilus-python/extensions/tortoisegit_i18n.py"
+install_file "$I18N_MODULE" "$DATA_DIR/nemo-python/extensions/tortoisegit_i18n.py"
 install_file "$SERVICEMENU" "$DATA_DIR/kio/servicemenus/org.tortoisegit.servicemenu.desktop"
 install_file "$SERVICEMENU" "$DATA_DIR/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop"
 install_file "$APP_DESKTOP" "$DATA_DIR/applications/tortoisegit.desktop"

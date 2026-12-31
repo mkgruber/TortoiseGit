@@ -24,8 +24,9 @@
 # Usage:
 #     tortoisegit-menu.sh <command> [path ...]
 #
-# Commands: clone, about, commit, log, sync, switch, merge, rebase, revert,
-#           cleanup, resolve, tag, stash, rename, ignore, export, settings
+# Commands: clone, commit, log, revisiongraph, sync, switch, merge, rebase,
+#           revert, cleanup, resolve, tag, stash, rename, ignore, export,
+#           settings, about
 # Exit codes: 0 launched, 1 runtime error (not a worktree, app missing),
 #             2 usage error.
 #
@@ -44,8 +45,8 @@ Launch the TortoiseGit GUI app for each git worktree containing the given
 path(s):  tortoisegit --command <command> --path <worktree-root>
 
 Commands: clone (no worktree needed; the clicked directory is the clone
-target), about, commit, log, sync, switch, merge, rebase, revert, cleanup,
-resolve, tag, stash, rename, ignore, export, settings
+target), commit, log, revisiongraph, sync, switch, merge, rebase, revert,
+cleanup, resolve, tag, stash, rename, ignore, export, settings, about
 
 rename/ignore prefill a single selected file via --from/--pattern.
 
@@ -100,7 +101,7 @@ case "$command_name" in
         # (section 5.1); it may or may not be a git repository yet.
         needs_worktree=0
         ;;
-    about|commit|log|sync|switch|merge|rebase|revert|cleanup|resolve|tag|stash|rename|ignore|export|settings)
+    commit|log|revisiongraph|sync|switch|merge|rebase|revert|cleanup|resolve|tag|stash|rename|ignore|export|settings|about)
         ;;
     *)
         printf 'tortoisegit-menu.sh: unknown command: %s\n' "$command_name" >&2

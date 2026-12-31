@@ -26,9 +26,9 @@ the tgit command line interface built on libtgitcore (libgit2), the
 satellite tools tortoiseudiff (diff viewer), tortoiseidiff (image diff),
 tortoiseblame (blame viewer) and tortoisemerge (3-way merge/conflict
 editor, usable as a git mergetool), the status cache (tgitcache CLI +
-tgitcached daemon with its optional systemd user unit), the
-German/Spanish/French/Russian UI translations, and the shell integration
-for GNOME Files (Nautilus), Nemo and KDE Dolphin: context-menu entries,
+tgitcached daemon with its optional systemd user unit), the UI and shell-menu
+translations for every manifest language, and the shell integration for
+GNOME Files (Nautilus), Nemo and KDE Dolphin: context-menu entries,
 the application menu entry and icons. One package installs the whole
 product.
 
@@ -70,12 +70,18 @@ cp -a "%{tgit_staging}/." "%{buildroot}/"
 %dir %{_datadir}/tortoisegit
 %dir %{_datadir}/tortoisegit/translations
 %{_datadir}/tortoisegit/translations/*.qm
+%dir %{_datadir}/tortoisegit/shell-i18n
+%dir %{_datadir}/tortoisegit/shell-i18n/*/
+%dir %{_datadir}/tortoisegit/shell-i18n/*/LC_MESSAGES/
+%{_datadir}/tortoisegit/shell-i18n/*/LC_MESSAGES/tortoisegit-shell.mo
 %dir %{_datadir}/nautilus-python
 %dir %{_datadir}/nautilus-python/extensions
 %{_datadir}/nautilus-python/extensions/tortoisegit_nautilus.py
+%{_datadir}/nautilus-python/extensions/tortoisegit_i18n.py
 %dir %{_datadir}/nemo-python
 %dir %{_datadir}/nemo-python/extensions
 %{_datadir}/nemo-python/extensions/tortoisegit_nautilus.py
+%{_datadir}/nemo-python/extensions/tortoisegit_i18n.py
 %dir %{_datadir}/kio
 %dir %{_datadir}/kio/servicemenus
 %{_datadir}/kio/servicemenus/org.tortoisegit.servicemenu.desktop

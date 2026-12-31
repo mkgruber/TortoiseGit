@@ -1,27 +1,32 @@
 # port/translations — i18n pipeline for the TortoiseGit cross-platform port
 
-Wave-B component of the port (Phase 2). It maintains the port's Qt
-translations and reuses the ~30 upstream `Languages/Tortoise_*.po` catalogues
-as the translation source. **Artifacts + tooling only** — the app-side
-language picker and `.qm` loading are wired in Wave C (`port/app` is not
-touched by this component).
+This component maintains the port's Qt and shell-menu translations and reuses
+every upstream `Languages/Tortoise_*.po` catalog as a translation source. The
+app-side language picker and `.qm` loading live in `port/app`; Nautilus/Nemo
+gettext loading lives in `port/shell/nautilus/tortoisegit_i18n.py`. This project
+owns the shared language manifest, canonical shell labels, conversion tools
+and artifacts.
 
 Pipeline (inputs are read-only):
 
 ```
 port/{app,udiff,idiff,blame}/src  --lupdate6-->  ts/tortoisegit_<lang>.ts  <--po2ts--  Languages/Tortoise_<lang>.po
 ts/tortoisegit_<lang>.ts   --lrelease6-> qm/tortoisegit_<lang>.qm (+ qtbase_<lang>.qm copies) --install--> share/tortoisegit/translations/
+port/shell/i18n/labels.json + Languages/Tortoise_<lang>.po --po2shell/msgfmt--> shell-i18n/mo/<lang>/LC_MESSAGES/tortoisegit-shell.mo
+shell MO catalogs --install--> share/tortoisegit/shell-i18n/<lang>/LC_MESSAGES/tortoisegit-shell.mo
 ```
 
 ## Build, test, maintain
 
-Standalone CMake project (no compiler needed):
+Standalone CMake project (no compiler needed). Required tools are Python 3,
+Qt Linguist (`qt6-l10n-tools` / `qt6-qttools-devel`) and GNU gettext (`gettext`
+on Debian/Ubuntu and Fedora) for `msgfmt`.
 
 ```bash
 cmake -S port/translations -B build -G Ninja
-cmake --build build                 # 'translations_release': lrelease6 .qm artifacts + qtbase copies
-ctest --test-dir build              # pytest suite (validity, .qm production, converter, coverage honesty)
-cmake --install build --prefix /usr # artifacts -> /usr/share/tortoisegit/translations/
+cmake --build build                 # QM + qtbase copies + shell PO/MO artifacts
+ctest --test-dir build              # pytest suite (validity, QM/MO production, converters, coverage honesty)
+cmake --install build --prefix /usr # artifacts -> /usr/share/tortoisegit/{translations,shell-i18n}/
 ```
 
 CMake targets:
@@ -31,7 +36,9 @@ CMake targets:
 | `update_ts` | `lupdate6` over `port/{app,udiff,idiff,blame}/src` → refreshes all `ts/tortoisegit_<lang>.ts` (`-locations none -no-obsolete`, keeps existing translations) |
 | `import_po` | `scripts/po2ts.py` batch import of `Languages/Tortoise_<lang>.po` into `ts/` + regenerates `COVERAGE.md` |
 | `translations_release` (in `ALL`) | `lrelease6` per language → `build/qm/tortoisegit_<lang>.qm`; copies system `qtbase_<lang>.qm` when available (Debian: `qt6-translations-l10n`) |
-| `install` | installs all `.qm` into `share/tortoisegit/translations/` |
+| `shell_i18n_release` (in `ALL`) | `po2shell.py` + `msgfmt` → canonical shell PO and MO catalogs for every manifest language; never modifies source files |
+| `update_shell_desktop` | explicit maintainer target: regenerates all `Name[<lang>]` entries in the Dolphin servicemenu from the same catalogs |
+| `install` | installs app `.qm` into `share/tortoisegit/translations/` and shell `.mo` into `share/tortoisegit/shell-i18n/<lang>/LC_MESSAGES/` |
 
 WSL (TESTENV.md §2) helper scripts:
 
@@ -43,7 +50,10 @@ MSYS_NO_PATHCONV=1 wsl -d Debian -- bash /mnt/d/Repos/tortoise_git/TortoiseGit_A
 
 Maintenance flow: change a UI string in the port's Qt sources → run `update_ts`
 then `import_po` → review and commit `ts/*.ts` + `COVERAGE.md` together with
-the source change (CI fails on a stale template — tolerance 0).
+the source change (CI fails on a stale template — tolerance 0). Change a shell
+label or alias in `port/shell/i18n/labels.json` → run `update_shell_desktop` →
+review and commit the labels and Dolphin servicemenu together. Ordinary builds
+only write PO/MO files below the build directory.
 
 ## §B2 artifact contract (binding for Wave C app wiring / packaging)
 
@@ -52,10 +62,18 @@ the source change (CI fails on a stale template — tolerance 0).
 2. **Qt's own translations**: `qtbase_<lang>.qm` copied next to them from the
    system Qt translations when available (`qt6-translations-l10n` /
    `$QT_TRANSLATIONS_DIR`); silently skipped when the system has none.
-3. **Install location**: `$XDG_DATA_DIRS/tortoisegit/translations/`, realized
-   as `install(... DESTINATION share/tortoisegit/translations)` (with prefix
-   `/usr` or `/usr/local` that is inside the default `$XDG_DATA_DIRS`).
-4. Optional built-in fallback embedded as `:/translations` is allowed but not
+3. **Shell translations**: `tortoisegit-shell.mo` for every manifest language,
+   generated from the 18 canonical labels in `port/shell/i18n/labels.json`.
+   Upstream mnemonics are removed and ellipsis punctuation is normalized.
+   Fuzzy, empty, obsolete, plural and unmatched entries stay untranslated and
+   fall back to the canonical English msgid; no translations are invented.
+4. **App install location**: `$XDG_DATA_DIRS/tortoisegit/translations/`,
+   realized as `install(... DESTINATION share/tortoisegit/translations)`.
+5. **Shell install location**:
+   `$XDG_DATA_DIRS/tortoisegit/shell-i18n/<lang>/LC_MESSAGES/tortoisegit-shell.mo`.
+   Nautilus/Nemo search the per-user and system XDG data directories. Dolphin
+   uses the generated `Name[<lang>]` entries in its servicemenu instead.
+6. Optional built-in fallback embedded as `:/translations` is allowed but not
    implemented here; Wave C may add it.
 
 ## Current language coverage
@@ -66,10 +84,43 @@ per-language breakdowns: [COVERAGE.md](COVERAGE.md).
 
 | Language | Messages | Translated | Fuzzy skipped | Untranslated upstream | No upstream match | Coverage |
 |---|---|---|---|---|---|---|
-| de | 474 | 96 | 0 | 0 | 378 | 20.3% |
-| es | 474 | 96 | 0 | 0 | 378 | 20.3% |
-| fr | 474 | 96 | 0 | 0 | 378 | 20.3% |
-| ru | 474 | 96 | 0 | 0 | 378 | 20.3% |
+| bg | 477 | 91 | 0 | 5 | 381 | 19.1% |
+| ca | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| cs | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| da | 477 | 76 | 0 | 20 | 381 | 15.9% |
+| de | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| el | 477 | 80 | 0 | 16 | 381 | 16.8% |
+| es | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| fa | 477 | 86 | 0 | 10 | 381 | 18.0% |
+| fi | 477 | 77 | 0 | 19 | 381 | 16.1% |
+| fr | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| he | 477 | 77 | 0 | 19 | 381 | 16.1% |
+| hu | 477 | 81 | 0 | 15 | 381 | 17.0% |
+| id | 477 | 80 | 0 | 16 | 381 | 16.8% |
+| it | 477 | 93 | 0 | 3 | 381 | 19.5% |
+| ja | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| ko | 477 | 94 | 0 | 2 | 381 | 19.7% |
+| lt | 477 | 66 | 0 | 30 | 381 | 13.8% |
+| nl | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| oc | 477 | 77 | 0 | 19 | 381 | 16.1% |
+| pl | 477 | 94 | 0 | 2 | 381 | 19.7% |
+| pt_BR | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| pt_PT | 477 | 81 | 0 | 15 | 381 | 17.0% |
+| ro | 477 | 95 | 0 | 1 | 381 | 19.9% |
+| ru | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| sk | 477 | 90 | 0 | 6 | 381 | 18.9% |
+| sl | 477 | 57 | 0 | 39 | 381 | 11.9% |
+| sq | 477 | 79 | 0 | 17 | 381 | 16.6% |
+| sr@Cyrl | 477 | 62 | 0 | 34 | 381 | 13.0% |
+| sr@latin | 477 | 83 | 0 | 13 | 381 | 17.4% |
+| sv | 477 | 95 | 0 | 1 | 381 | 19.9% |
+| ta_IN | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| th | 477 | 71 | 0 | 25 | 381 | 14.9% |
+| tr | 477 | 92 | 0 | 4 | 381 | 19.3% |
+| uk | 477 | 90 | 0 | 6 | 381 | 18.9% |
+| vi | 477 | 87 | 0 | 9 | 381 | 18.2% |
+| zh_CN | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| zh_TW | 477 | 96 | 0 | 0 | 381 | 20.1% |
 
 The coverage is intentionally honest: the port's Qt UI text is re-authored
 prose, not a copy of the MFC resources, so only strings that exist verbatim
@@ -106,29 +157,32 @@ work queue) — see "Matching rules" below.
 
 ## Adding a language
 
-1. Add the code to `TORTOISEGIT_TRANSLATION_LANGUAGES` in `CMakeLists.txt`
-   (e.g. `set(... "de;es;fr;ru;nl")`). The converter works for **every**
-   upstream `Languages/Tortoise_<lang>.po` — no per-language code needed
-   (gettext plural forms are read from each file's `Plural-Forms` header).
+1. Add the code to `languages.txt`, one code per line in sorted order. CMake,
+   the tests and packaging all read this manifest. The converter works for
+   every upstream `Languages/Tortoise_<lang>.po` — no per-language code is
+   needed (gettext plural forms come from each file's `Plural-Forms` header).
 2. Run the maintenance script (or `cmake --build build --target update_ts`
    then `--target import_po`): this creates `ts/tortoisegit_<lang>.ts`,
    imports the upstream translations and refreshes `COVERAGE.md`.
-3. Rebuild (`translations_release`) — the new `tortoisegit_<lang>.qm` is
-   produced automatically; `qtbase_<lang>.qm` is copied if the system has it.
-4. Commit `ts/tortoisegit_<lang>.ts` + `CMakeLists.txt` + `COVERAGE.md` and
-   update the coverage table in this README (the honesty test enforces both
-   stay in sync).
+3. Run `cmake --build build --target update_shell_desktop` to add the new
+   language's localized Dolphin action names.
+4. Rebuild (`translations_release` and `shell_i18n_release`) — the new app QM
+   and shell MO are produced automatically; `qtbase_<lang>.qm` is copied if
+   the system has it.
+5. Commit `languages.txt`, the new `ts/tortoisegit_<lang>.ts`,
+   `COVERAGE.md`, the Dolphin servicemenu and the coverage table in this
+   README (the honesty test enforces that the app coverage stays in sync).
 
-Upstream ships ~29 more languages (`Languages/` — cs, it, ja, ko, nl, pl,
-pt_BR, pt_PT, sv, uk, zh_CN, zh_TW, …) that can be added exactly this way;
-starting set for this wave is **de, es, fr, ru** per the wave-B brief.
+The manifest covers every upstream catalog. A test compares it with
+`Languages/Tortoise_*.po` so a newly added upstream catalog cannot be
+silently omitted.
 
 ## Tests (`tests/`, pytest)
 
 * `test_ts_validity.py` — committed `.ts` are valid Qt Linguist XML with
   consistent contexts; **fresh-lupdate drift check (tolerance 0)** when
   lupdate is installed.
-* `test_qm_production.py` — every starting language produces a
+* `test_qm_production.py` — every manifest language produces a
   non-empty `tortoisegit_<lang>.qm`; the compiled `.qm` is larger than an
   untranslated control, proving the imports reach the artifact.
 * `test_converter.py` — po→ts→parse round-trip is lossless for matched
@@ -137,7 +191,10 @@ starting set for this wave is **de, es, fr, ru** per the wave-B brief.
   idempotency, `--keep-existing`, CLI error handling.
 * `test_coverage_honesty.py` — `COVERAGE.md` and this README's table must
   match what the `.ts` files actually contain.
+* `test_shell_i18n.py` — canonical label consistency, mnemonic/ellipsis and
+  alias handling, fuzzy/empty/obsolete/plural fallback, readable MO production
+  for every manifest language, and byte-for-byte idempotent Dolphin regeneration.
 
-Tool-dependent tests skip with a clear warning when `lupdate`/`lrelease` are
-missing (CI installs `qt6-l10n-tools`/`qt6-tools-dev-tools`, so they always
-run there).
+Tool-dependent tests skip with a clear warning when `lupdate`/`lrelease` or
+`msgfmt` are missing (CI installs `qt6-l10n-tools`/`qt6-tools-dev-tools` and
+`gettext`, so they always run there).

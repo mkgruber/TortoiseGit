@@ -25,7 +25,7 @@ QString translationsDirUnder(const QString &dataDir)
 
 bool isPlausibleLanguageCode(const QString &language)
 {
-    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9_-]+$"));
+    static const QRegularExpression pattern(QStringLiteral("^[A-Za-z0-9_-]+(?:@[A-Za-z0-9_-]+)?$"));
     return pattern.match(language).hasMatch();
 }
 
@@ -120,17 +120,27 @@ QString AppTranslations::languageFromGit(const GitService &git)
     return git.configGet(QLatin1String(kLanguageConfigKey)).trimmed();
 }
 
-QString AppTranslations::systemLanguage()
+QString AppTranslations::systemLanguage(const QLocale &locale)
 {
     // The locale's languages in priority order (e.g. "pt-BR", "pt"); the
     // catalogs use the gettext-style codes of the upstream Languages/
-    // files ("pt_BR"), so both spellings are tried. When none has a
-    // catalog the untranslated English source is the fallback (empty).
-    const QStringList uiLanguages = QLocale::system().uiLanguages();
+    // files ("pt_BR"), so both spellings are tried. Script-specific
+    // gettext modifiers are also mapped (Latn -> @latin, Cyrl -> @Cyrl).
+    // When none has a catalog the untranslated English source is the
+    // fallback (empty).
+    const QStringList uiLanguages = locale.uiLanguages();
     for (const QString &uiLanguage : uiLanguages) {
+        const QStringList parts = uiLanguage.split(QRegularExpression(QStringLiteral("[-_]")),
+                                                   Qt::SkipEmptyParts);
+        if (parts.isEmpty())
+            continue;
         QStringList candidates;
         candidates << QString(uiLanguage).replace(QLatin1Char('-'), QLatin1Char('_'));
-        candidates << uiLanguage.split(QRegularExpression(QStringLiteral("[-_]"))).first();
+        if (parts.contains(QLatin1String("Latn")))
+            candidates << parts.first() + QStringLiteral("@latin");
+        if (parts.contains(QLatin1String("Cyrl")))
+            candidates << parts.first() + QStringLiteral("@Cyrl");
+        candidates << parts.first();
         for (const QString &candidate : candidates) {
             if (!candidate.isEmpty() && !catalogPath(candidate).isEmpty())
                 return candidate;

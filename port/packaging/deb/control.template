@@ -14,7 +14,7 @@ Description: TortoiseGit for Linux: GUI, CLI, tools and file-manager integration
  tortoiseidiff (image diff), tortoiseblame (blame viewer) and
  tortoisemerge (3-way merge/conflict editor, usable as a git
  mergetool), the status cache (tgitcache CLI + tgitcached daemon with
- its optional systemd user unit), the German/Spanish/French/Russian UI
- translations, and the shell integration for GNOME Files (Nautilus),
+ its optional systemd user unit), the UI and shell-menu translations for
+ every manifest language, and the shell integration for GNOME Files (Nautilus),
  Nemo and KDE Dolphin: context-menu entries, the application menu entry
  and icons. One package installs the whole product.

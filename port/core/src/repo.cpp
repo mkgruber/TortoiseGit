@@ -3,7 +3,7 @@
 // Copyright (C) 2025-2026 - TortoiseGit / port contributors
 // License: GPL-2.0-or-later (same as upstream TortoiseGit)
 //
-// Repository access and worktree discovery, ported from upstream
+// Repository creation, access and worktree discovery, ported from upstream
 // src/Git/GitAdminDir.cpp (POSIX paths) plus libgit2 repository handling.
 
 #include "tgitcore/repo.hpp"
@@ -19,6 +19,7 @@
 #include <fstream>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace tgitcore
 {
@@ -163,6 +164,48 @@ Result<Repository> Repository::open(const std::string& path)
 
 namespace repo
 {
+
+Result<Repository> init(const std::string& path, const InitOptions& options)
+{
+	if (path.empty())
+		return Error::invalidArgument("repository path must not be empty");
+	detail::ensure_libgit2();
+
+	std::string initial_head;
+	if (!options.initial_branch.empty())
+	{
+		if (options.initial_branch.front() == '-'
+			|| (options.initial_branch.rfind("refs/", 0) == 0
+				&& options.initial_branch.rfind("refs/heads/", 0) != 0))
+			return Error::invalidArgument("invalid initial branch '" + options.initial_branch + "'");
+		initial_head = options.initial_branch;
+		if (initial_head.rfind("refs/", 0) != 0)
+			initial_head = "refs/heads/" + initial_head;
+
+		std::vector<char> normalized(initial_head.size() + 1, '\0');
+		const int valid = git_reference_normalize_name(normalized.data(), normalized.size(),
+			initial_head.c_str(), GIT_REF_FORMAT_ALLOW_ONELEVEL);
+		if (valid != 0)
+			return Error::invalidArgument("invalid initial branch '" + options.initial_branch + "'");
+		initial_head = normalized.data();
+	}
+
+	git_repository_init_options init_options = GIT_REPOSITORY_INIT_OPTIONS_INIT;
+	init_options.flags = GIT_REPOSITORY_INIT_MKPATH;
+	if (options.bare)
+		init_options.flags |= GIT_REPOSITORY_INIT_BARE;
+	if (!initial_head.empty())
+		init_options.initial_head = initial_head.c_str();
+
+	git_repository* raw = nullptr;
+	const int rc = git_repository_init_ext(&raw, path.c_str(), &init_options);
+	if (rc != 0 || !raw)
+	{
+		git_repository_free(raw);
+		return detail::make_git_error("git_repository_init_ext(" + path + ")", rc);
+	}
+	return Repository{raw};
+}
 
 Result<std::string> find_root(const std::string& start_path)
 {

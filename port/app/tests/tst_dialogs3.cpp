@@ -9,6 +9,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QStandardPaths>
 #include <QTableView>
 #include <QTableWidget>
@@ -22,6 +23,7 @@
 #include "models/StatusModel.h"
 #include "dialogs/CommitDialog.h"
 #include "dialogs/LogDialog.h"
+#include "dialogs/ResolveDialog.h"
 #include "dialogs/RevisionGraphDialog.h"
 
 // Wave-B dialog suite: the Revision Graph dialog constructs and wires to the
@@ -53,6 +55,7 @@ private slots:
     void commitDialogUdiffUnstagedWiring();
     void commitDialogUdiffStagedWiring();
     void commitDialogCompareImagesWiring();
+    void resolveDialogTortoiseMergeWiring();
 
 private:
     // Puts fake tortoise{blame,udiff,idiff} binaries on PATH; they write
@@ -63,6 +66,7 @@ private:
 
     QString makeRepoWithHistory();   // A -> B -> C, file f.txt (+ g.txt on C)
     QString makeRepoWithImageFile(); // A: img.png committed, then modified in the work tree
+    QString makeRepoWithConflict();
     static bool gitRun(const QString &dir, const QStringList &args);
     static bool writeFile(const QString &dir, const QString &name, const QString &content);
     static bool waitFor(std::function<bool()> predicate, int timeoutMs = 10000);
@@ -203,6 +207,37 @@ QString tst_Dialogs3::makeRepoWithImageFile()
         return QString();
     worktree.write(QByteArray::fromHex("89504e470d0a1a0aff00"));
     worktree.close();
+    return dir;
+}
+
+QString tst_Dialogs3::makeRepoWithConflict()
+{
+    const QString dir = m_temp->filePath(QStringLiteral("conflict-repo"));
+    if (!QDir().mkpath(dir))
+        return QString();
+    if (!gitRun(dir, {QStringLiteral("init"), QStringLiteral("-b"), QStringLiteral("main")}))
+        return QString();
+    gitRun(dir, {QStringLiteral("config"), QStringLiteral("user.name"), QStringLiteral("T")});
+    gitRun(dir, {QStringLiteral("config"), QStringLiteral("user.email"), QStringLiteral("t@t")});
+    if (!writeFile(dir, QStringLiteral("file.txt"), QStringLiteral("base\n")))
+        return QString();
+    gitRun(dir, {QStringLiteral("add"), QStringLiteral(".")});
+    if (!gitRun(dir, {QStringLiteral("commit"), QStringLiteral("-m"), QStringLiteral("base")}))
+        return QString();
+    if (!gitRun(dir, {QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("-b"), QStringLiteral("feature")}))
+        return QString();
+    if (!writeFile(dir, QStringLiteral("file.txt"), QStringLiteral("theirs\n")))
+        return QString();
+    if (!gitRun(dir, {QStringLiteral("commit"), QStringLiteral("-am"), QStringLiteral("theirs")}))
+        return QString();
+    if (!gitRun(dir, {QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("main")}))
+        return QString();
+    if (!writeFile(dir, QStringLiteral("file.txt"), QStringLiteral("mine\n")))
+        return QString();
+    if (!gitRun(dir, {QStringLiteral("commit"), QStringLiteral("-am"), QStringLiteral("mine")}))
+        return QString();
+    GitService git(dir);
+    git.merge(QStringLiteral("feature"), GitService::MergeStrategy::Default);
     return dir;
 }
 
@@ -536,6 +571,42 @@ void tst_Dialogs3::commitDialogCompareImagesWiring()
     QCOMPARE(head.readAll(), QByteArray::fromHex("89504e470d0a1a0a"));
     QVERIFY(dialog.findChild<QLabel *>(QStringLiteral("statusLabel"))
                 ->text().contains(QStringLiteral("TortoiseIDiff")));
+}
+
+void tst_Dialogs3::resolveDialogTortoiseMergeWiring()
+{
+    const QString dir = makeRepoWithConflict();
+    QVERIFY2(!dir.isEmpty(), "fixture creation failed");
+    installFakeTools(QStringLiteral("tortoisemerge"));
+    GitService git(dir);
+    ResolveDialog dialog(&git);
+
+    auto *button = dialog.findChild<QPushButton *>(QStringLiteral("tortoisemergeButton"));
+    QVERIFY(button);
+    QVERIFY(button->isEnabled());
+    button->click();
+
+    QStringList lines;
+    QVERIFY(fakeToolOutput(&lines, QStringLiteral("tortoisemerge")));
+    QCOMPARE(lines.size(), 9);
+    QCOMPARE(lines.at(0), QStringLiteral("--base"));
+    QCOMPARE(lines.at(2), QStringLiteral("--mine"));
+    QCOMPARE(lines.at(4), QStringLiteral("--theirs"));
+    QCOMPARE(lines.at(6), QStringLiteral("--merged"));
+    QCOMPARE(lines.at(7), QDir(dir).filePath(QStringLiteral("file.txt")));
+    QCOMPARE(lines.at(8), QStringLiteral("CWD:") + dir);
+
+    const QByteArray expected[] = {QByteArray("base\n"), QByteArray("mine\n"), QByteArray("theirs\n")};
+    for (int i = 0; i < 3; ++i) {
+        QFile file(lines.at(1 + i * 2));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), expected[i]);
+    }
+    QVERIFY(dialog.findChild<QLabel *>(QStringLiteral("statusLabel"))
+                ->text().contains(QStringLiteral("TortoiseMerge")));
+    bool ok = false;
+    QCOMPARE(git.unmergedFiles(&ok).size(), 1);
+    QVERIFY(ok);
 }
 
 QTEST_MAIN(tst_Dialogs3)

@@ -32,6 +32,7 @@ add_library(tgitcore
 	src/diff.cpp
 	src/export.cpp
 	src/ignore.cpp
+	src/index.cpp
 	src/log.cpp
 	src/mergestate.cpp
 	src/mv.cpp
@@ -112,6 +113,7 @@ if(TGITCORE_BUILD_TESTS)
 		tests/integration_refs.cpp
 		tests/integration_mv.cpp
 		tests/integration_ignore.cpp
+		tests/integration_index.cpp
 		tests/integration_export.cpp
 		tests/integration_clone.cpp
 		tests/integration_mergestate.cpp

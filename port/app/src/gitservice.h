@@ -163,6 +163,8 @@ public:
     // image comparison (tortoiseidiff <head> <worktree>).
     bool extractRevisionFile(const QString &rev, const QString &path, const QString &targetPath,
                              QString *error = nullptr) const;
+    bool extractConflictStage(int stage, const QString &path, const QString &targetPath,
+                              QString *error = nullptr) const;
     QList<FileChange> changedFiles(const QString &sha, bool *ok = nullptr, QString *error = nullptr) const;
 
     // ---- index and commits
@@ -259,6 +261,7 @@ signals:
 
 private:
     static void report(bool *ok, QString *error, bool value, const QString &message);
+    bool extractObject(const QString &objectSpec, const QString &targetPath, QString *error) const;
     QString gitDir() const;   // absolute .git directory (empty on error)
 
     QString m_workDir;

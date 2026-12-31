@@ -24,9 +24,15 @@
 
 #include "tgitcore/error.hpp"
 
+#include <signal.h>
+#include <unistd.h>
+
+#include <cerrno>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -52,7 +58,7 @@ int usage()
 		<< "  register <path>       register a worktree with the cache daemon (starts watching)\n"
 		<< "  unregister <path>     stop watching a worktree and forget its state\n"
 		<< "  list [--porcelain]   registered worktrees (reads the registry; works offline)\n"
-		<< "  stop                 ask the running daemon to shut down gracefully\n"
+		<< "  stop                 stop the running daemon and wait for it to exit\n"
 		<< "\n"
 		<< "Options:\n"
 		<< "  --socket <path>      daemon socket (default: $XDG_RUNTIME_DIR/tgitcache/daemon.sock)\n"
@@ -70,6 +76,22 @@ int fail(const std::string& message)
 {
 	std::cerr << "tgitcache: error: " << message << std::endl;
 	return 1;
+}
+
+bool process_is_running(pid_t pid)
+{
+	if (::kill(pid, 0) != 0)
+		return errno == EPERM;
+
+	std::ifstream stat{"/proc/" + std::to_string(static_cast<long long>(pid)) + "/stat"};
+	std::string line;
+	if (std::getline(stat, line))
+	{
+		const std::string::size_type end = line.rfind(") ");
+		if (end != std::string::npos && end + 2 < line.size() && (line[end + 2] == 'Z' || line[end + 2] == 'X'))
+			return false;
+	}
+	return true;
 }
 
 struct Options
@@ -191,6 +213,18 @@ int cmd_stop(const Options& options)
 		return fail(response.error().message);
 	if (!response.value().ok)
 		return fail(response.value().error);
+
+	const pid_t pid = static_cast<pid_t>(response.value().pid);
+	if (response.value().pid <= 0 || static_cast<long long>(pid) != response.value().pid)
+		return fail("daemon returned an invalid pid");
+
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{5000};
+	while (process_is_running(pid))
+	{
+		if (std::chrono::steady_clock::now() >= deadline)
+			return fail("tgitcached (pid " + std::to_string(response.value().pid) + ") did not exit within 5000 ms");
+		::usleep(10000);
+	}
 
 	std::cout << "stopped tgitcached (pid " << response.value().pid << ")\n";
 	return 0;

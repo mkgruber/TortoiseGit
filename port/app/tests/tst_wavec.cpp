@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFile>
 #include <QLabel>
+#include <QLocale>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QStandardPaths>
@@ -369,6 +370,8 @@ void tst_WaveC::translationsSearchDirsAndListing()
     QVERIFY(QDir().mkpath(otherDir));
     QVERIFY(writeFile(QDir(otherDir).filePath(QStringLiteral("tortoisegit_zz.qm")), QStringLiteral("x")));
     QVERIFY(writeFile(QDir(otherDir).filePath(QStringLiteral("qtbase_zz.qm")), QStringLiteral("x")));
+    QVERIFY(writeFile(QDir(otherDir).filePath(QStringLiteral("tortoisegit_sr@Cyrl.qm")), QStringLiteral("x")));
+    QVERIFY(writeFile(QDir(otherDir).filePath(QStringLiteral("tortoisegit_sr@latin.qm")), QStringLiteral("x")));
     QVERIFY(writeFile(QDir(otherDir).filePath(QStringLiteral("tortoisegit_.qm")), QStringLiteral("x")));
     QVERIFY(writeFile(QDir(otherDir).filePath(QStringLiteral("readme.txt")), QStringLiteral("x")));
 
@@ -388,7 +391,12 @@ void tst_WaveC::translationsSearchDirsAndListing()
 
     // catalog listing: sorted, unique, noise ignored
     QCOMPARE(AppTranslations::availableLanguages(),
-             QStringList({QStringLiteral("tq"), QStringLiteral("zz")}));
+             QStringList({QStringLiteral("sr@Cyrl"), QStringLiteral("sr@latin"),
+                          QStringLiteral("tq"), QStringLiteral("zz")}));
+    QCOMPARE(AppTranslations::systemLanguage(QLocale(QStringLiteral("sr_Latn_RS"))),
+             QStringLiteral("sr@latin"));
+    QCOMPARE(AppTranslations::systemLanguage(QLocale(QStringLiteral("sr_Cyrl_RS"))),
+             QStringLiteral("sr@Cyrl"));
     // the first search dir wins for the same language
     QVERIFY(writeFile(QDir(QDir(dataHome).filePath(
         QStringLiteral("tortoisegit/translations"))).filePath(QStringLiteral("tortoisegit_zz.qm")),
@@ -396,7 +404,13 @@ void tst_WaveC::translationsSearchDirsAndListing()
     QCOMPARE(AppTranslations::catalogPath(QStringLiteral("zz")),
              QDir(dataHome).filePath(QStringLiteral("tortoisegit/translations/tortoisegit_zz.qm")));
     // language codes are validated before they become part of a path
+    QVERIFY(!AppTranslations::catalogPath(QStringLiteral("sr@Cyrl")).isEmpty());
+    QVERIFY(!AppTranslations::catalogPath(QStringLiteral("sr@latin")).isEmpty());
     QVERIFY(AppTranslations::catalogPath(QStringLiteral("../evil")).isEmpty());
+    QVERIFY(AppTranslations::catalogPath(QStringLiteral("sr@")).isEmpty());
+    QVERIFY(AppTranslations::catalogPath(QStringLiteral("@latin")).isEmpty());
+    QVERIFY(AppTranslations::catalogPath(QStringLiteral("sr@@latin")).isEmpty());
+    QVERIFY(AppTranslations::catalogPath(QStringLiteral("sr@../evil")).isEmpty());
     QVERIFY(AppTranslations::catalogPath(QString()).isEmpty());
 }
 

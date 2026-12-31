@@ -9,7 +9,7 @@
 # tortoisegit app, the tgit CLI + libtgitcore, the satellite tools
 # (tortoiseudiff, tortoiseidiff, tortoiseblame, tortoisemerge), the status
 # cache (tgitcache CLI + tgitcached daemon, plus its optional systemd user
-# unit), the .qm translation artifacts (share/tortoisegit/translations), and
+# unit), the app .qm and shell .mo translation artifacts, and
 # the shell integration (Nautilus/Nemo extension, Dolphin servicemenus, menu
 # helper, desktop entry, icon).
 #
@@ -21,10 +21,11 @@
 #         TGIT_PKG_JOBS        build jobs   (default: nproc, capped at 6)
 #
 # Requires: root (rpmbuild records the ownership of the staged files),
-# rpmbuild (rpm-build), gcc-c++, cmake, ninja-build, pkg-config,
+# rpmbuild (rpm-build), gcc-c++, cmake, ninja-build, pkg-config, python3,
 # libgit2-devel, qt6-qtbase-devel, qt6-qttools-devel (lrelease for the
-# .qm translations), qt6-qttranslations (Qt's own qtbase_<lang>.qm
-# copies) (see the CI workflow for the exact per-distro package sets).
+# .qm translations), gettext (msgfmt for the shell .mo translations),
+# qt6-qttranslations (Qt's own qtbase_<lang>.qm copies) (see the CI
+# workflow for the exact per-distro package sets).
 #
 # Note on openSUSE Leap 15: this script is distro-generic, but Leap 15.6
 # publishes Qt6 *runtime* libraries only (libQt6Core6 6.6.3) and no Qt6

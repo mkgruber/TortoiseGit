@@ -21,7 +21,7 @@ lives in `docs/port/INSTALL-LINUX.md`.
 | `tortoisegit.desktop` | application menu entry (`Exec=tortoisegit --command about`, `Categories=Development;RevisionControl;`). Passes `desktop-file-validate`. |
 | `icons/hicolor/256x256/apps/tortoisegit.png` | the real TortoiseGit application icon, extracted from `src/Resources/Tortoise.ico` with `tools/extract-icon.py` (GPL-2.0, same project). |
 | `scripts/lib.sh` | shared helpers for the build scripts: repo-root resolution, single-source-of-truth version parsing from **all seven packaged component CMake projects** (they must agree), work-dir setup, and `tgit_build_and_stage` (build `port/{core,app,udiff,idiff,blame,merge,cache,translations}`, stage the whole product into a DESTDIR tree). |
-| `scripts/smoke-test-installed.sh` | post-install smoke test run by CI inside every build container *before* the package is uploaded: package metadata ↔ binary version consistency (incl. every satellite tool and the cache CLI/daemon), `tortoisegit --version` (offscreen Qt), `tgit status` on a fresh git worktree (libgit2 via libtgitcore), `tortoise{udiff,idiff,blame,merge}` on PATH + `--help` exit 0 + `--version` agreement, `tgitcache register/status/list/unregister/stop` on a temp repo (auto-started daemon), the `.qm` translations at the §B2 install location, every integration file at its install path, `desktop-file-validate`, extension byte-compile, ldconfig registration. |
+| `scripts/smoke-test-installed.sh` | post-install smoke test run by CI inside every build container *before* the package is uploaded: package metadata ↔ binary version consistency (incl. every satellite tool and the cache CLI/daemon), `tortoisegit --version` (offscreen Qt), `tgit status` on a fresh git worktree (libgit2 via libtgitcore), `tortoise{udiff,idiff,blame,merge}` on PATH + `--help` exit 0 + `--version` agreement, `tgitcache register/status/list/unregister/stop` on a temp repo (auto-started daemon), the app `.qm` and shell `.mo` translations at the §B2 install locations, every integration file at its install path, `desktop-file-validate`, MO parsing, Python byte-compile, ldconfig registration. |
 | `deb/control.template` + `deb/build-deb.sh` | Debian package metadata and the build script (plain `dpkg-deb`, no debhelper needed). |
 | `rpm/tortoisegit.spec.in` + `rpm/build-rpm.sh` | RPM spec and the build script (`rpmbuild -bb` over the staged tree). |
 | `src/build-source-tarball.sh` | source pack via `git archive` of `HEAD` (`port/` + `docs/` + the shared port documents, LICENSE), verified to contain the port tree and to not contain `src/`. |
@@ -33,10 +33,11 @@ package containing the complete v0.2.0 binary set — the Qt app
 (`tortoisegit`), the `tgit` CLI, `libtgitcore.so.0`, the satellite tools
 (`tortoiseudiff`, `tortoiseidiff`, `tortoiseblame`, `tortoisemerge`), the
 status cache (`tgitcache` CLI + `tgitcached` daemon with its optional
-systemd user unit), the `.qm` translations (de/es/fr/ru + Qt's own qtbase
-copies where the distro ships them), and the complete shell integration —
-the fewest moving parts that install cleanly (a `-core` split would only
-add cross-package version constraints with no benefit).
+systemd user unit), the app `.qm` translations (all manifest languages +
+Qt's own qtbase copies where the distro ships them), the shell `.mo`
+catalogs for every manifest language, and the complete shell integration —
+the fewest moving parts that install cleanly (a `-core`
+split would only add cross-package version constraints with no benefit).
 
 **Built per distro, deps computed per distro.** Every package is built
 inside a container of the target distro, so the binaries and the
@@ -146,6 +147,10 @@ Inside a matching environment (container or WSL), from the repo root:
     # Source tarball:
     sh port/packaging/src/build-source-tarball.sh
 
+Translation builds require Python 3, Qt Linguist and GNU gettext (`gettext`
+on Debian/Ubuntu and Fedora); `msgfmt` is mandatory because every manifest
+language must produce a shell MO catalog.
+
 Defaults: work dir `~/build/tgit-pkg` (override with
 `TGIT_PKG_WORKDIR`), output `$TGIT_PKG_WORKDIR/out`, jobs `nproc`
 capped at 6 (override with `TGIT_PKG_JOBS`).  Then install the package
@@ -166,6 +171,6 @@ gate CI applies.
 Further work: more distributions (openSUSE once Qt6 devel files are
 published for it), AppImage / Flatpak bundling of the Qt app, a complete
 themed icon set (16-48 px menu icons, overlay icons via the Nautilus
-emblem API), and more translation languages (the `Languages/*.po` reuse
-pipeline is in place — de/es/fr/ru ship today; adding a language is a
-one-line CMake change, see `port/translations/README.md`).
+emblem API), better translation coverage, and newly added upstream
+languages (every current `Languages/*.po` catalog is included; adding one is
+a one-line manifest change, see `port/translations/README.md`).

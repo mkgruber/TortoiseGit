@@ -6,11 +6,14 @@ project(tortoisegit_translations
     LANGUAGES NONE)
 
 # ---------------------------------------------------------------------------
-# Languages (starting set per the wave-B brief; scale by adding codes here —
-# the converter handles every upstream Languages/Tortoise_<lang>.po).
+# Languages (one upstream catalog code per line in languages.txt). CMake,
+# the tests and the packaging checks all consume this same manifest.
 # ---------------------------------------------------------------------------
-set(TORTOISEGIT_TRANSLATION_LANGUAGES "de;es;fr;ru" CACHE STRING
-    "Translation languages to maintain (upstream Languages/Tortoise_<lang>.po)")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/languages.txt")
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/languages.txt" _default_languages)
+set(TORTOISEGIT_TRANSLATION_LANGUAGES "${_default_languages}" CACHE STRING
+    "Translation languages to maintain (upstream Languages/Tortoise_<lang>.po)" FORCE)
 
 # ---------------------------------------------------------------------------
 # Tool discovery.
@@ -34,6 +37,9 @@ find_program(TORTOISEGIT_PYTHON3
 find_program(TORTOISEGIT_PYTEST
     NAMES pytest pytest-3
     DOC "pytest runner (Debian: python3-pytest)")
+find_program(TORTOISEGIT_MSGFMT
+    NAMES msgfmt
+    DOC "GNU gettext msgfmt (Debian: gettext; Fedora: gettext)")
 
 if(NOT TORTOISEGIT_LUPDATE)
     message(WARNING "lupdate not found (Debian: apt install qt6-l10n-tools) — target 'update_ts' unavailable")
@@ -43,6 +49,9 @@ if(NOT TORTOISEGIT_LRELEASE)
 endif()
 if(NOT TORTOISEGIT_PYTHON3)
     message(WARNING "python3 not found — targets 'import_po' and the pytest test unavailable")
+endif()
+if(NOT TORTOISEGIT_MSGFMT)
+    message(WARNING "msgfmt not found (Debian: apt install gettext) — no shell .mo files will be built")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -76,10 +85,21 @@ string(APPEND TORTOISEGIT_TEMPLATE_NOTE " (-locations none -no-obsolete)")
 set(TORTOISEGIT_TS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/ts")
 set(TORTOISEGIT_PO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../Languages")
 set(TORTOISEGIT_QM_DIR "${CMAKE_CURRENT_BINARY_DIR}/qm")
+set(TORTOISEGIT_SHELL_LABELS "${CMAKE_CURRENT_SOURCE_DIR}/../shell/i18n/labels.json")
+set(TORTOISEGIT_SHELL_DESKTOP "${CMAKE_CURRENT_SOURCE_DIR}/../shell/servicemenus/org.tortoisegit.servicemenu.desktop")
+set(TORTOISEGIT_SHELL_I18N_DIR "${CMAKE_CURRENT_BINARY_DIR}/shell-i18n")
+set(TORTOISEGIT_SHELL_PO_DIR "${TORTOISEGIT_SHELL_I18N_DIR}/po")
+set(TORTOISEGIT_SHELL_MO_DIR "${TORTOISEGIT_SHELL_I18N_DIR}/mo")
 
 set(_ts_files "")
+set(_shell_po_inputs "")
+set(_shell_generated_files "")
 foreach(_lang ${TORTOISEGIT_TRANSLATION_LANGUAGES})
     list(APPEND _ts_files "${TORTOISEGIT_TS_DIR}/tortoisegit_${_lang}.ts")
+    list(APPEND _shell_po_inputs "${TORTOISEGIT_PO_DIR}/Tortoise_${_lang}.po")
+    list(APPEND _shell_generated_files
+        "${TORTOISEGIT_SHELL_PO_DIR}/tortoisegit-shell_${_lang}.po"
+        "${TORTOISEGIT_SHELL_MO_DIR}/${_lang}/LC_MESSAGES/tortoisegit-shell.mo")
 endforeach()
 
 # ---------------------------------------------------------------------------
@@ -114,6 +134,45 @@ if(TORTOISEGIT_PYTHON3)
                 --template-note "${TORTOISEGIT_TEMPLATE_NOTE}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         COMMENT "po2ts: importing Languages/Tortoise_<lang>.po into ts/ (+ COVERAGE.md)"
+        VERBATIM)
+endif()
+
+if(TORTOISEGIT_PYTHON3 AND TORTOISEGIT_MSGFMT)
+    add_custom_command(
+        OUTPUT ${_shell_generated_files}
+        COMMAND "${TORTOISEGIT_PYTHON3}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/scripts/po2shell.py"
+                --labels "${TORTOISEGIT_SHELL_LABELS}"
+                --po-dir "${TORTOISEGIT_PO_DIR}"
+                --output-dir "${TORTOISEGIT_SHELL_I18N_DIR}"
+                --languages ${TORTOISEGIT_TRANSLATION_LANGUAGES}
+                --msgfmt "${TORTOISEGIT_MSGFMT}"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/po2shell.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/scripts/po2ts.py"
+                "${TORTOISEGIT_SHELL_LABELS}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/languages.txt"
+                ${_shell_po_inputs}
+        COMMENT "po2shell: generating shell PO/MO catalogs for all manifest languages"
+        VERBATIM)
+    add_custom_target(shell_i18n_release ALL DEPENDS ${_shell_generated_files})
+    add_custom_target(update_shell_desktop
+        COMMAND "${TORTOISEGIT_PYTHON3}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/scripts/po2shell.py"
+                --labels "${TORTOISEGIT_SHELL_LABELS}"
+                --po-dir "${TORTOISEGIT_PO_DIR}"
+                --output-dir "${CMAKE_CURRENT_BINARY_DIR}/shell-desktop"
+                --languages ${TORTOISEGIT_TRANSLATION_LANGUAGES}
+                --msgfmt "${TORTOISEGIT_MSGFMT}"
+                --skip-mo
+                --desktop-file "${TORTOISEGIT_SHELL_DESKTOP}"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/po2shell.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/scripts/po2ts.py"
+                "${TORTOISEGIT_SHELL_LABELS}"
+                "${TORTOISEGIT_SHELL_DESKTOP}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/languages.txt"
+                ${_shell_po_inputs}
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        COMMENT "po2shell: updating localized Dolphin action names"
         VERBATIM)
 endif()
 
@@ -171,6 +230,12 @@ if(TORTOISEGIT_QM_FILES OR TORTOISEGIT_QTBASE_QM_FILES)
     install(FILES ${TORTOISEGIT_QM_FILES} ${TORTOISEGIT_QTBASE_QM_FILES}
             DESTINATION share/tortoisegit/translations)
 endif()
+foreach(_lang ${TORTOISEGIT_TRANSLATION_LANGUAGES})
+    if(TORTOISEGIT_PYTHON3 AND TORTOISEGIT_MSGFMT)
+        install(FILES "${TORTOISEGIT_SHELL_MO_DIR}/${_lang}/LC_MESSAGES/tortoisegit-shell.mo"
+                DESTINATION "share/tortoisegit/shell-i18n/${_lang}/LC_MESSAGES")
+    endif()
+endforeach()
 
 # ---------------------------------------------------------------------------
 # Test suite (pytest; registered with CTest).  The suite skips the

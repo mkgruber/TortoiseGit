@@ -9,6 +9,7 @@
 #include <QVBoxLayout>
 
 #include "gitservice.h"
+#include "toollauncher.h"
 
 ResolveDialog::ResolveDialog(GitService *git, QWidget *parent)
     : QDialog(parent), m_git(git)
@@ -31,9 +32,8 @@ ResolveDialog::ResolveDialog(GitService *git, QWidget *parent)
     root->addWidget(m_conflictsTable, 1);
 
     auto *noteLabel = new QLabel(
-        tr("Stage a path to mark it resolved. \"Open in merge tool\" runs the merge tool "
-           "configured in Settings (merge.tool) via git mergetool; the TortoiseMerge "
-           "port is planned for a later wave."), this);
+        tr("Open a conflict in TortoiseMerge or the configured merge tool, then stage the path "
+           "to mark it resolved. TortoiseMerge writes the working-tree file when you save."), this);
     noteLabel->setObjectName(QStringLiteral("noteLabel"));
     noteLabel->setWordWrap(true);
     root->addWidget(noteLabel);
@@ -50,6 +50,8 @@ ResolveDialog::ResolveDialog(GitService *git, QWidget *parent)
     m_resolveButton->setObjectName(QStringLiteral("resolveButton"));
     m_mergetoolButton = new QPushButton(tr("Open in merge tool"), this);
     m_mergetoolButton->setObjectName(QStringLiteral("mergetoolButton"));
+    m_tortoisemergeButton = new QPushButton(tr("Open in TortoiseMerge"), this);
+    m_tortoisemergeButton->setObjectName(QStringLiteral("tortoisemergeButton"));
     m_abortButton = new QPushButton(tr("Abort merge"), this);
     m_abortButton->setObjectName(QStringLiteral("abortButton"));
     auto *refreshButton = new QPushButton(tr("Refresh"), this);
@@ -60,6 +62,7 @@ ResolveDialog::ResolveDialog(GitService *git, QWidget *parent)
     actionRow->addWidget(m_unstageButton);
     actionRow->addWidget(m_resolveButton);
     actionRow->addWidget(m_mergetoolButton);
+    actionRow->addWidget(m_tortoisemergeButton);
     actionRow->addStretch(1);
     root->addLayout(actionRow);
 
@@ -74,6 +77,7 @@ ResolveDialog::ResolveDialog(GitService *git, QWidget *parent)
     connect(m_unstageButton, &QPushButton::clicked, this, &ResolveDialog::onUnstageClicked);
     connect(m_resolveButton, &QPushButton::clicked, this, &ResolveDialog::onMarkResolvedClicked);
     connect(m_mergetoolButton, &QPushButton::clicked, this, &ResolveDialog::onMergetoolClicked);
+    connect(m_tortoisemergeButton, &QPushButton::clicked, this, &ResolveDialog::onTortoiseMergeClicked);
     connect(m_abortButton, &QPushButton::clicked, this, &ResolveDialog::onAbortMergeClicked);
     connect(refreshButton, &QPushButton::clicked, this, &ResolveDialog::refresh);
     connect(closeButton, &QPushButton::clicked, this, &QDialog::reject);
@@ -105,6 +109,7 @@ void ResolveDialog::refresh()
     m_unstageButton->setEnabled(hasSelection);
     m_resolveButton->setEnabled(hasSelection);
     m_mergetoolButton->setEnabled(hasSelection);
+    m_tortoisemergeButton->setEnabled(hasSelection);
     m_abortButton->setEnabled(m_git->mergeInProgress());
 
     if (ok)
@@ -165,6 +170,28 @@ void ResolveDialog::onMergetoolClicked()
         return;
     m_statusLabel->setText(tr("Running merge tool for '%1'...").arg(path));
     m_git->mergetoolAsync(path);
+}
+
+void ResolveDialog::onTortoiseMergeClicked()
+{
+    const QString path = selectedPath();
+    if (path.isEmpty())
+        return;
+
+    ToolLauncher::Launch launch;
+    QString error;
+    if (!ToolLauncher::prepareMerge(m_git, path, &launch, &error)) {
+        m_statusLabel->setText(error);
+        QMessageBox::critical(this, tr("TortoiseMerge could not be opened"), error);
+        return;
+    }
+    if (!ToolLauncher::startDetached(launch)) {
+        error = ToolLauncher::missingToolMessage(QStringLiteral("tortoisemerge"));
+        m_statusLabel->setText(error);
+        QMessageBox::critical(this, tr("TortoiseMerge could not be opened"), error);
+        return;
+    }
+    m_statusLabel->setText(tr("Opened '%1' in TortoiseMerge. Save the resolution, then mark the path resolved.").arg(path));
 }
 
 void ResolveDialog::onAbortMergeClicked()

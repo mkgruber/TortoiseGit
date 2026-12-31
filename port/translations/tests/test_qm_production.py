@@ -9,7 +9,7 @@ from conftest import LANGUAGES
 
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_lrelease_produces_qm(lang, lrelease, ts_files, tmp_path):
-    """Every starting language must produce a tortoisegit_<lang>.qm artifact."""
+    """Every manifest language must produce a tortoisegit_<lang>.qm artifact."""
     qm = tmp_path / ("tortoisegit_%s.qm" % lang)
     result = subprocess.run(
         [lrelease, str(ts_files[lang]), "-qm", str(qm)],

@@ -18,6 +18,7 @@
 #include "tgitcore/error.hpp"
 #include "tgitcore/export.hpp"
 #include "tgitcore/ignore.hpp"
+#include "tgitcore/index.hpp"
 #include "tgitcore/log.hpp"
 #include "tgitcore/mergestate.hpp"
 #include "tgitcore/mv.hpp"
@@ -59,6 +60,14 @@ int usage(std::ostream& out = std::cout)
 	    << "Usage: tgit <command> [options] [--] [paths]\n"
 	    << "\n"
 	    << "Commands:\n"
+	    << "  init [path] [--bare] [--initial-branch <name>]\n"
+	    << "                           create a repository\n"
+	    << "  add --all | add [--] <path>...\n"
+	    << "                           stage new, modified and deleted paths\n"
+	    << "  remove [--cached] [--force] [--recursive] [--] <path>...\n"
+	    << "                           remove paths from the index and worktree\n"
+	    << "  reset [--soft|--mixed|--hard] [target] [-- <path>...]\n"
+	    << "                           reset HEAD/index/worktree (default: mixed HEAD)\n"
 	    << "  status [path]            working tree and index status\n"
 	    << "  log [-n N] [--all] [--range A..B] [-- path]\n"
 	    << "                           commit history (newest first)\n"
@@ -128,6 +137,80 @@ int fail_usage(const std::string& message)
 Result<Repository> open_repo(const std::string& path)
 {
 	return Repository::open(path.empty() ? "." : path);
+}
+
+// ---------------------------------------------------------------------------
+// init
+
+int cmd_init(const std::vector<std::string>& args, bool porcelain)
+{
+	repo::InitOptions options;
+	std::string path = ".";
+	bool have_path = false;
+	bool dashdash = false;
+
+	for (std::size_t i = 0; i < args.size(); ++i)
+	{
+		const std::string& arg = args[i];
+		if (!dashdash && arg == "--")
+		{
+			dashdash = true;
+			continue;
+		}
+		if (!dashdash && arg == "--bare")
+		{
+			options.bare = true;
+			continue;
+		}
+		if (!dashdash && arg == "--initial-branch")
+		{
+			if (i + 1 >= args.size())
+				return fail_usage("init: --initial-branch requires a name");
+			options.initial_branch = args[++i];
+			if (options.initial_branch.empty())
+				return fail_usage("init: --initial-branch requires a non-empty name");
+			continue;
+		}
+		if (!dashdash && arg.rfind("--initial-branch=", 0) == 0)
+		{
+			options.initial_branch = arg.substr(17);
+			if (options.initial_branch.empty())
+				return fail_usage("init: --initial-branch requires a non-empty name");
+			continue;
+		}
+		if (!dashdash && !arg.empty() && arg[0] == '-')
+			return fail_usage("init: unknown option '" + arg + "'");
+		if (have_path)
+			return fail_usage("init: too many arguments");
+		path = arg;
+		have_path = true;
+	}
+
+	Result<Repository> initialized = repo::init(path, options);
+	if (!initialized)
+	{
+		if (initialized.error().kind == ErrorKind::InvalidArgument)
+			return fail_usage(initialized.error().message);
+		return fail(initialized.error());
+	}
+
+	Result<std::string> branch = current_branch(initialized.value());
+	const std::string branch_name = branch ? branch.value() : "";
+	if (porcelain)
+	{
+		cli::JsonObject object;
+		object.add("path", initialized.value().is_bare() ? initialized.value().gitdir() : initialized.value().workdir());
+		object.add("gitDir", initialized.value().gitdir());
+		object.add("workdir", initialized.value().workdir());
+		object.add_bool("bare", initialized.value().is_bare());
+		object.add("branch", branch_name);
+		std::cout << object.str() << "\n";
+	}
+	else
+	{
+		std::cout << "Initialized Git repository in " << initialized.value().gitdir() << "\n";
+	}
+	return 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -434,6 +517,211 @@ int cmd_branch(const std::vector<std::string>& args, bool porcelain)
 		if (!entry.upstream.empty())
 			std::cout << " [" << entry.upstream << "]";
 		std::cout << "\n";
+	}
+	return 0;
+}
+
+// ---------------------------------------------------------------------------
+// add / remove / reset
+
+int cmd_add(const std::vector<std::string>& args, bool porcelain)
+{
+	std::vector<std::string> paths;
+	bool all = false;
+	bool dashdash = false;
+	for (const std::string& arg : args)
+	{
+		if (!dashdash && arg == "--")
+		{
+			dashdash = true;
+			continue;
+		}
+		if (!dashdash && (arg == "--all" || arg == "-A"))
+		{
+			all = true;
+			continue;
+		}
+		if (!dashdash && !arg.empty() && arg[0] == '-')
+			return fail_usage("add: unknown option '" + arg + "'");
+		paths.push_back(arg);
+	}
+	if (paths.empty() && !all)
+		return fail_usage("add: provide at least one path or --all");
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+	Result<ProcessResult> added = add_paths(repository.value(), paths);
+	if (!added)
+	{
+		if (added.error().kind == ErrorKind::InvalidArgument)
+			return fail_usage(added.error().message);
+		return fail(added.error());
+	}
+
+	if (porcelain)
+	{
+		cli::JsonObject object;
+		object.add("command", "add");
+		object.add_bool("all", all);
+		object.add_string_array("paths", paths);
+		std::cout << object.str() << "\n";
+	}
+	else if (paths.empty())
+	{
+		std::cout << "Staged all changes\n";
+	}
+	else
+	{
+		for (const std::string& path : paths)
+			std::cout << "Staged " << path << "\n";
+	}
+	return 0;
+}
+
+int cmd_remove(const std::vector<std::string>& args, bool porcelain)
+{
+	RemoveOptions options;
+	std::vector<std::string> paths;
+	bool dashdash = false;
+	for (const std::string& arg : args)
+	{
+		if (!dashdash && arg == "--")
+		{
+			dashdash = true;
+			continue;
+		}
+		if (!dashdash && arg == "--cached")
+		{
+			options.index_only = true;
+			continue;
+		}
+		if (!dashdash && (arg == "--force" || arg == "-f"))
+		{
+			options.force = true;
+			continue;
+		}
+		if (!dashdash && (arg == "--recursive" || arg == "-r"))
+		{
+			options.recursive = true;
+			continue;
+		}
+		if (!dashdash && !arg.empty() && arg[0] == '-')
+			return fail_usage("remove: unknown option '" + arg + "'");
+		paths.push_back(arg);
+	}
+	if (paths.empty())
+		return fail_usage("remove: at least one path is required");
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+	Result<ProcessResult> removed = remove_paths(repository.value(), paths, options);
+	if (!removed)
+	{
+		if (removed.error().kind == ErrorKind::InvalidArgument)
+			return fail_usage(removed.error().message);
+		return fail(removed.error());
+	}
+
+	if (porcelain)
+	{
+		cli::JsonObject object;
+		object.add("command", "remove");
+		object.add_string_array("paths", paths);
+		object.add_bool("cached", options.index_only);
+		object.add_bool("force", options.force);
+		object.add_bool("recursive", options.recursive);
+		std::cout << object.str() << "\n";
+	}
+	else
+	{
+		std::cout << removed.value().out;
+		if (removed.value().out.empty())
+			std::cout << "Removed " << paths.size() << " path(s)\n";
+	}
+	return 0;
+}
+
+int cmd_reset(const std::vector<std::string>& args, bool porcelain)
+{
+	ResetMode mode = ResetMode::Mixed;
+	bool mode_selected = false;
+	bool dashdash = false;
+	bool have_target = false;
+	std::string target = "HEAD";
+	std::vector<std::string> paths;
+
+	for (const std::string& arg : args)
+	{
+		if (!dashdash && arg == "--")
+		{
+			dashdash = true;
+			continue;
+		}
+		if (dashdash)
+		{
+			paths.push_back(arg);
+			continue;
+		}
+		ResetMode selected = mode;
+		bool is_mode = true;
+		if (arg == "--soft")
+			selected = ResetMode::Soft;
+		else if (arg == "--mixed")
+			selected = ResetMode::Mixed;
+		else if (arg == "--hard")
+			selected = ResetMode::Hard;
+		else
+			is_mode = false;
+		if (is_mode)
+		{
+			if (mode_selected && mode != selected)
+				return fail_usage("reset: choose only one of --soft, --mixed or --hard");
+			mode = selected;
+			mode_selected = true;
+			continue;
+		}
+		if (!arg.empty() && arg[0] == '-')
+			return fail_usage("reset: unknown option '" + arg + "'");
+		if (have_target)
+			return fail_usage("reset: path filters must follow '--'");
+		target = arg;
+		have_target = true;
+	}
+	if (have_target && target.empty())
+		return fail_usage("reset: target must not be empty");
+	if (dashdash && paths.empty())
+		return fail_usage("reset: expected at least one path after '--'");
+	if (mode != ResetMode::Mixed && !paths.empty())
+		return fail_usage("reset: only --mixed accepts path filters");
+
+	Result<Repository> repository = open_repo("");
+	if (!repository)
+		return fail(repository.error());
+	Result<ProcessResult> reset = reset_repository(repository.value(), mode, target, paths);
+	if (!reset)
+	{
+		if (reset.error().kind == ErrorKind::InvalidArgument)
+			return fail_usage(reset.error().message);
+		return fail(reset.error());
+	}
+
+	const char* mode_name = mode == ResetMode::Soft ? "soft" : (mode == ResetMode::Hard ? "hard" : "mixed");
+	if (porcelain)
+	{
+		cli::JsonObject object;
+		object.add("command", "reset");
+		object.add("mode", mode_name);
+		object.add("target", target);
+		object.add_string_array("paths", paths);
+		std::cout << object.str() << "\n";
+	}
+	else
+	{
+		std::cout << reset.value().out;
+		if (reset.value().out.empty())
+			std::cout << "Reset " << mode_name << " to " << target << "\n";
 	}
 	return 0;
 }
@@ -1904,6 +2192,14 @@ int main(int argc, char** argv)
 		std::cout << "tgit (libtgitcore) " << TGITCORE_VERSION << "\n";
 		return 0;
 	}
+	if (command == "init")
+		return cmd_init(args, porcelain);
+	if (command == "add")
+		return cmd_add(args, porcelain);
+	if (command == "remove" || command == "rm")
+		return cmd_remove(args, porcelain);
+	if (command == "reset")
+		return cmd_reset(args, porcelain);
 	if (command == "status")
 		return cmd_status(args, porcelain);
 	if (command == "log")

@@ -111,6 +111,7 @@ if(TGITCACHE_BUILD_TESTS)
 	enable_testing()
 
 	find_package(Catch2 REQUIRED)
+	find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 	add_executable(tgitcache_tests
 		tests/helpers.cpp
@@ -128,6 +129,10 @@ if(TGITCACHE_BUILD_TESTS)
 	endif()
 
 	add_test(NAME tgitcache_tests COMMAND tgitcache_tests)
+	add_test(
+		NAME tgitcache_stop_sync
+		COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/integration_stop.py $<TARGET_FILE:tgitcache>
+	)
 
 	# The shell-level integration script (scripts/integration.sh) and the
 	# benchmark (scripts/benchmark.sh) exercise the real binaries; CI runs

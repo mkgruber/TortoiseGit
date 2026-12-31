@@ -36,6 +36,38 @@ void sweepOnce()
     }
 }
 
+QString writeConflictStageTempFile(GitService *git, int stage, const QString &path,
+                                   const QString &role, QString *error)
+{
+    const QString dir = ToolLauncher::tempDir();
+    if (dir.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("cannot create the temp directory");
+        return QString();
+    }
+    const QString suffix = QFileInfo(path).suffix();
+    const QString pattern = QStringLiteral("%1/merge-%2-XXXXXX%3")
+        .arg(dir, role, suffix.isEmpty() ? QString() : QStringLiteral(".") + suffix);
+    QTemporaryFile file(pattern);
+    file.setAutoRemove(false);
+    if (!file.open()) {
+        if (error)
+            *error = QStringLiteral("cannot create a temp file in '%1'").arg(dir);
+        return QString();
+    }
+    const QString fileName = file.fileName();
+    file.close();
+    QString extractionError;
+    if (!git->extractConflictStage(stage, path, fileName, &extractionError)) {
+        QFile::remove(fileName);
+        if (error)
+            *error = QStringLiteral("cannot extract %1 (stage %2) for '%3': %4")
+                .arg(role).arg(stage).arg(path, extractionError);
+        return QString();
+    }
+    return fileName;
+}
+
 } // namespace
 
 ToolLauncher::Launch ToolLauncher::blame(const QString &workDir, const QString &file, const QString &rev)
@@ -72,6 +104,64 @@ ToolLauncher::Launch ToolLauncher::idiff(const QString &workDir, const QString &
     launch.arguments = {headFile, worktreeFile};
     launch.workingDirectory = workDir;
     return launch;
+}
+
+ToolLauncher::Launch ToolLauncher::merge(const QString &workDir, const QString &baseFile,
+                                         const QString &mineFile, const QString &theirsFile,
+                                         const QString &mergedFile)
+{
+    Launch launch;
+    launch.program = toolPath(QStringLiteral("tortoisemerge"));
+    launch.arguments = {QStringLiteral("--base"), baseFile,
+                        QStringLiteral("--mine"), mineFile,
+                        QStringLiteral("--theirs"), theirsFile,
+                        QStringLiteral("--merged"), mergedFile};
+    launch.workingDirectory = workDir;
+    return launch;
+}
+
+bool ToolLauncher::prepareMerge(GitService *git, const QString &path, Launch *launch, QString *error)
+{
+    if (error)
+        error->clear();
+    if (!git || !launch || path.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("no conflicted path was selected");
+        return false;
+    }
+    *launch = Launch();
+    const QString program = toolPath(QStringLiteral("tortoisemerge"));
+    if (program.isEmpty()) {
+        if (error)
+            *error = missingToolMessage(QStringLiteral("tortoisemerge"));
+        return false;
+    }
+
+    const QString mergedFile = QDir(git->workDir()).absoluteFilePath(path);
+    if (!QFileInfo(mergedFile).isFile()) {
+        if (error)
+            *error = QStringLiteral("the working-tree file '%1' does not exist; use the configured merge tool instead").arg(path);
+        return false;
+    }
+
+    const QString baseFile = writeConflictStageTempFile(git, 1, path, QStringLiteral("base"), error);
+    if (baseFile.isEmpty())
+        return false;
+    const QString mineFile = writeConflictStageTempFile(git, 2, path, QStringLiteral("mine"), error);
+    if (mineFile.isEmpty()) {
+        QFile::remove(baseFile);
+        return false;
+    }
+    const QString theirsFile = writeConflictStageTempFile(git, 3, path, QStringLiteral("theirs"), error);
+    if (theirsFile.isEmpty()) {
+        QFile::remove(baseFile);
+        QFile::remove(mineFile);
+        return false;
+    }
+
+    *launch = merge(git->workDir(), baseFile, mineFile, theirsFile, mergedFile);
+    launch->program = program;
+    return true;
 }
 
 QString ToolLauncher::toolPath(const QString &toolName)
