@@ -59,6 +59,10 @@ private slots:
     void udiffArgvMatchesContract();
     void idiffArgvMatchesContract();
     void idiffHeadExtraction();
+    void mergeArgvMatchesContract();
+    void mergePreparationExtractsConflictStages();
+    void mergePreparationRejectsMissingStage();
+    void mergePreparationRejectsMissingWorktreeFile();
     void missingBinaryIsReported();
     void startDetachedDoesNotBlock();
     void diffTempFileLifecycle();
@@ -74,6 +78,7 @@ private:
     static bool gitRun(const QString &dir, const QStringList &args);
     static bool writeFile(const QString &dir, const QString &name, const QByteArray &content);
     QString makeRepoWithFileInHead();
+    QString makeRepoWithConflict(bool addAdd = false);
 
     std::unique_ptr<QTemporaryDir> m_temp;
 };
@@ -152,6 +157,40 @@ QString tst_Launcher::makeRepoWithFileInHead()
     gitRun(dir, {QStringLiteral("add"), QStringLiteral(".")});
     if (!gitRun(dir, {QStringLiteral("commit"), QStringLiteral("-m"), QStringLiteral("png")}))
         return QString();
+    return dir;
+}
+
+QString tst_Launcher::makeRepoWithConflict(bool addAdd)
+{
+    const QString dir = m_temp->filePath(addAdd ? QStringLiteral("addadd-repo") : QStringLiteral("conflict-repo"));
+    if (!QDir().mkpath(dir))
+        return QString();
+    if (!gitRun(dir, {QStringLiteral("init"), QStringLiteral("-b"), QStringLiteral("main")}))
+        return QString();
+    gitRun(dir, {QStringLiteral("config"), QStringLiteral("user.name"), QStringLiteral("T")});
+    gitRun(dir, {QStringLiteral("config"), QStringLiteral("user.email"), QStringLiteral("t@t")});
+    if (!writeFile(dir, addAdd ? QStringLiteral("seed.txt") : QStringLiteral("file.txt"),
+                   addAdd ? QByteArray("seed\n") : QByteArray("base\n")))
+        return QString();
+    gitRun(dir, {QStringLiteral("add"), QStringLiteral(".")});
+    if (!gitRun(dir, {QStringLiteral("commit"), QStringLiteral("-m"), QStringLiteral("base")}))
+        return QString();
+    if (!gitRun(dir, {QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("-b"), QStringLiteral("feature")}))
+        return QString();
+    if (!writeFile(dir, QStringLiteral("file.txt"), QByteArray("theirs\n")))
+        return QString();
+    gitRun(dir, {QStringLiteral("add"), QStringLiteral("file.txt")});
+    if (!gitRun(dir, {QStringLiteral("commit"), QStringLiteral("-m"), QStringLiteral("theirs")}))
+        return QString();
+    if (!gitRun(dir, {QStringLiteral("checkout"), QStringLiteral("-q"), QStringLiteral("main")}))
+        return QString();
+    if (!writeFile(dir, QStringLiteral("file.txt"), QByteArray("mine\n")))
+        return QString();
+    gitRun(dir, {QStringLiteral("add"), QStringLiteral("file.txt")});
+    if (!gitRun(dir, {QStringLiteral("commit"), QStringLiteral("-m"), QStringLiteral("mine")}))
+        return QString();
+    GitService git(dir);
+    git.merge(QStringLiteral("feature"), GitService::MergeStrategy::Default);
     return dir;
 }
 
@@ -277,6 +316,109 @@ void tst_Launcher::idiffHeadExtraction()
     QVERIFY(!error.isEmpty());
 }
 
+void tst_Launcher::mergeArgvMatchesContract()
+{
+    const QString binDir = m_temp->filePath(QStringLiteral("bin"));
+    QVERIFY(QDir().mkpath(binDir));
+    writeFakeTool(binDir, QStringLiteral("tortoisemerge"));
+    PathGuard path;
+    path.prepend(binDir);
+
+    const ToolLauncher::Launch launch = ToolLauncher::merge(
+        QStringLiteral("/repo"), QStringLiteral("/tmp/base.txt"), QStringLiteral("/tmp/mine.txt"),
+        QStringLiteral("/tmp/theirs.txt"), QStringLiteral("/repo/file.txt"));
+    QCOMPARE(launch.arguments,
+             (QStringList{QStringLiteral("--base"), QStringLiteral("/tmp/base.txt"),
+                          QStringLiteral("--mine"), QStringLiteral("/tmp/mine.txt"),
+                          QStringLiteral("--theirs"), QStringLiteral("/tmp/theirs.txt"),
+                          QStringLiteral("--merged"), QStringLiteral("/repo/file.txt")}));
+    QCOMPARE(launch.workingDirectory, QStringLiteral("/repo"));
+    QVERIFY(launch.program.endsWith(QStringLiteral("/tortoisemerge")));
+}
+
+void tst_Launcher::mergePreparationExtractsConflictStages()
+{
+    const QString repo = makeRepoWithConflict();
+    QVERIFY(!repo.isEmpty());
+    const QString binDir = m_temp->filePath(QStringLiteral("bin"));
+    QVERIFY(QDir().mkpath(binDir));
+    const QString out = m_temp->filePath(QStringLiteral("merge-out.txt"));
+    qputenv("TG_FAKE_OUT", out.toUtf8());
+    writeFakeTool(binDir, QStringLiteral("tortoisemerge"));
+    PathGuard path;
+    path.prepend(binDir);
+
+    GitService git(repo);
+    ToolLauncher::Launch launch;
+    QString error;
+    QVERIFY2(ToolLauncher::prepareMerge(&git, QStringLiteral("file.txt"), &launch, &error), qPrintable(error));
+    QCOMPARE(launch.arguments.size(), 8);
+    QCOMPARE(launch.arguments.at(0), QStringLiteral("--base"));
+    QCOMPARE(launch.arguments.at(2), QStringLiteral("--mine"));
+    QCOMPARE(launch.arguments.at(4), QStringLiteral("--theirs"));
+    QCOMPARE(launch.arguments.at(6), QStringLiteral("--merged"));
+    QCOMPARE(launch.arguments.at(7), QDir(repo).filePath(QStringLiteral("file.txt")));
+
+    const QByteArray expected[] = {QByteArray("base\n"), QByteArray("mine\n"), QByteArray("theirs\n")};
+    for (int i = 0; i < 3; ++i) {
+        QFile file(launch.arguments.at(1 + i * 2));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), expected[i]);
+    }
+
+    QVERIFY(ToolLauncher::startDetached(launch));
+    QStringList lines;
+    QVERIFY(waitForOutput(&lines, out, QStringLiteral("merge")));
+    QCOMPARE(lines.size(), 9);
+    for (int i = 0; i < launch.arguments.size(); ++i)
+        QCOMPARE(lines.at(i), launch.arguments.at(i));
+    QCOMPARE(lines.at(8), QStringLiteral("CWD:") + repo);
+
+    bool ok = false;
+    QCOMPARE(git.unmergedFiles(&ok).size(), 1);
+    QVERIFY(ok);
+}
+
+void tst_Launcher::mergePreparationRejectsMissingStage()
+{
+    const QString repo = makeRepoWithConflict(true);
+    QVERIFY(!repo.isEmpty());
+    const QString binDir = m_temp->filePath(QStringLiteral("bin"));
+    QVERIFY(QDir().mkpath(binDir));
+    writeFakeTool(binDir, QStringLiteral("tortoisemerge"));
+    PathGuard path;
+    path.prepend(binDir);
+
+    GitService git(repo);
+    ToolLauncher::Launch launch;
+    QString error;
+    QVERIFY(!ToolLauncher::prepareMerge(&git, QStringLiteral("file.txt"), &launch, &error));
+    QVERIFY(error.contains(QStringLiteral("base")));
+    QVERIFY(error.contains(QStringLiteral("stage 1")));
+    QVERIFY(launch.arguments.isEmpty());
+
+    QVERIFY(!git.extractConflictStage(0, QStringLiteral("file.txt"), m_temp->filePath(QStringLiteral("invalid"))));
+}
+
+void tst_Launcher::mergePreparationRejectsMissingWorktreeFile()
+{
+    const QString repo = makeRepoWithConflict();
+    QVERIFY(!repo.isEmpty());
+    const QString binDir = m_temp->filePath(QStringLiteral("bin"));
+    QVERIFY(QDir().mkpath(binDir));
+    writeFakeTool(binDir, QStringLiteral("tortoisemerge"));
+    PathGuard path;
+    path.prepend(binDir);
+    QVERIFY(QFile::remove(QDir(repo).filePath(QStringLiteral("file.txt"))));
+
+    GitService git(repo);
+    ToolLauncher::Launch launch;
+    QString error;
+    QVERIFY(!ToolLauncher::prepareMerge(&git, QStringLiteral("file.txt"), &launch, &error));
+    QVERIFY(error.contains(QStringLiteral("working-tree file")));
+    QVERIFY(launch.arguments.isEmpty());
+}
+
 void tst_Launcher::missingBinaryIsReported()
 {
     // PATH without the tools (and without anything else - no tool is run
@@ -289,12 +431,18 @@ void tst_Launcher::missingBinaryIsReported()
     QCOMPARE(ToolLauncher::toolPath(QStringLiteral("tortoiseblame")), QString());
     QCOMPARE(ToolLauncher::toolPath(QStringLiteral("tortoiseudiff")), QString());
     QCOMPARE(ToolLauncher::toolPath(QStringLiteral("tortoiseidiff")), QString());
+    QCOMPARE(ToolLauncher::toolPath(QStringLiteral("tortoisemerge")), QString());
 
     // the prepared Launch objects report "missing" and startDetached fails
     const ToolLauncher::Launch blame = ToolLauncher::blame(
         QStringLiteral("/repo"), QStringLiteral("f.txt"), QStringLiteral("abc"));
     QVERIFY(blame.program.isEmpty());
     QVERIFY(!ToolLauncher::startDetached(blame));
+    const ToolLauncher::Launch merge = ToolLauncher::merge(
+        QStringLiteral("/repo"), QStringLiteral("base"), QStringLiteral("mine"),
+        QStringLiteral("theirs"), QStringLiteral("merged"));
+    QVERIFY(merge.program.isEmpty());
+    QVERIFY(!ToolLauncher::startDetached(merge));
 
     const QString message = ToolLauncher::missingToolMessage(QStringLiteral("tortoiseblame"));
     QVERIFY(message.contains(QStringLiteral("tortoiseblame")));

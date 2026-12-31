@@ -5,15 +5,13 @@
 
 class GitService;
 
-// ToolLauncher wires the merged Wave-A satellite tools (tortoiseudiff,
-// tortoiseidiff) and tortoiseblame into the application. It owns the exact
-// launcher argv of the tool contracts and the mechanics: PATH resolution,
-// QProcess::startDetached (the UI never waits for a tool to exit) and the
-// error text for a missing tool.
+// ToolLauncher wires tortoiseudiff, tortoiseidiff, tortoiseblame and
+// tortoisemerge into the application. It owns the exact launcher argv and the
+// mechanics: PATH resolution, QProcess::startDetached and missing-tool errors.
 //
-// Contracts (binding, ROADMAP-PHASE2.md section 5.3 / the section B1 blame
-// contract): tortoiseblame <file> [--rev <rev>], tortoiseudiff [file|-],
-// tortoiseidiff <left> <right>.
+// Contracts: tortoiseblame <file> [--rev <rev>], tortoiseudiff [file|-],
+// tortoiseidiff <left> <right>, and tortoisemerge --base <base> --mine <mine>
+// --theirs <theirs> --merged <merged>.
 //
 // The class is free of widget code: launch failures return false / an error
 // message; the dialogs show the message box.
@@ -35,6 +33,9 @@ public:
     static Launch udiff(const QString &workDir, const QString &diffFile);
     // tortoiseidiff <head> <worktree>  (section 5.3: tortoiseidiff <left> <right>)
     static Launch idiff(const QString &workDir, const QString &headFile, const QString &worktreeFile);
+    static Launch merge(const QString &workDir, const QString &baseFile, const QString &mineFile,
+                        const QString &theirsFile, const QString &mergedFile);
+    static bool prepareMerge(GitService *git, const QString &path, Launch *launch, QString *error = nullptr);
 
     // ---- resolution + execution
     // Absolute path of the tool on PATH, or an empty string when missing.

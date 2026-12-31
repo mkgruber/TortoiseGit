@@ -22,7 +22,7 @@ port/app/
   src/main.cpp            CLI parsing, command dispatch, exit codes
   src/cli.{h,cpp}         parser for both CLI syntaxes (incl. prefill options)
   src/gitservice.{h,cpp}  QProcess wrapper around git + output parsers
-  src/toollauncher.{h,cpp} satellite tool launchers (argv contracts, startDetached)
+  src/toollauncher.{h,cpp} satellite tool launchers (diff/image/blame/merge argv, startDetached)
   src/apptranslations.{h,cpp} section-B2 catalog discovery + QTranslator install
   src/bugtraq.{h,cpp}   bug-ID (bugtraq) config parsing and matching
   src/hookscatalog.{h,cpp} hooks directory enumeration for the Settings tab
@@ -209,8 +209,9 @@ Tests use this flag to verify the error paths without a screen.
   "Clean" executes `git clean -ffd` (`-X` for the ignored group).
 - **Resolve** — list of unmerged paths with per-file actions: stage
   (`git add`), unstage (`git restore --staged`), mark resolved (`git add`),
-  "open in merge tool" — which launches `git mergetool --no-prompt -- <path>`
-  honoring the `merge.tool` configured in Settings — and "Abort merge".
+  "Open in TortoiseMerge", "open in merge tool" — which launches
+  `git mergetool --no-prompt -- <path>` honoring the `merge.tool` configured
+  in Settings — and "Abort merge".
 - **Tag manager** — list (name, target, annotated/lightweight from
   `git for-each-ref`), create lightweight or annotated tags (with message)
   at a revision, delete.
@@ -232,12 +233,23 @@ plain-text file under `QStandardPaths` AppConfigLocation —
 separated by a blank line, so multi-line messages survive
 (`src/commithistory.{h,cpp}`). Re-committing a message moves it to the front.
 
-### TortoiseMerge note
+### TortoiseMerge integration
 
-The built-in merge/conflict editor (TortoiseMerge) is planned for Wave C of
-the phase-2 roadmap (ROADMAP-PHASE2.md). Until it exists, the Resolve dialog
-launches the merge tool configured in git (`merge.tool`, editable in the
-Settings "External tools" tab) through `git mergetool --no-prompt`.
+The Resolve dialog's **Open in TortoiseMerge** action launches the existing
+`port/merge` editor as
+`tortoisemerge --base <base> --mine <mine> --theirs <theirs> --merged <merged>`.
+The app extracts index stages 1, 2 and 3 as the base, local and remote inputs
+without converting their bytes through text, and passes the conflicted
+working-tree file as `<merged>`. Saving in TortoiseMerge therefore updates the
+working-tree file directly. The app does not auto-stage the path or claim the
+conflict is resolved: after saving and closing the editor, review the result
+and use **Mark resolved** (or **Stage**) explicitly.
+
+Conflicts without all three stages (for example add/add) or without an
+existing working-tree file (for example some delete/modify conflicts) are
+rejected with an explanatory error instead of substituting invented content.
+The existing **Open in merge tool** action remains available for those cases
+and for the merge tool configured in Settings.
 
 ### Revision graph (Wave B, v2.1)
 
@@ -270,7 +282,7 @@ column.
 
 ### Satellite tool launchers (Wave B)
 
-The merged Wave-A tools are wired into the dialogs through `ToolLauncher`
+The satellite tools are wired into the dialogs through `ToolLauncher`
 (`src/toollauncher.{h,cpp}`), which owns the exact argv of the contracts and
 the mechanics (PATH resolution, detached start, missing-tool error). The
 app launches the tools with `QProcess::startDetached` and never blocks the
@@ -284,6 +296,7 @@ error dialog.
 | Show changes (file in revision) | Log dialog, changed-files context menu | same as above, diff limited to `-- <path>` |
 | View diff in TortoiseUDiff | Commit dialog, file context menu | `tortoiseudiff <temp .diff file>` (staged `--cached` or unstaged diff, per the row's staged toggle) |
 | Compare images | Commit dialog, file context menu (image files in HEAD) | `tortoiseidiff <head> <worktree>` (§5.3; `<head>` is the `git show HEAD:<path>` content in a temp file, `<worktree>` the working-tree file) |
+| Open in TortoiseMerge | Resolve dialog, selected conflict | `tortoisemerge --base <stage-1> --mine <stage-2> --theirs <stage-3> --merged <worktree>` (§C1; stages are binary-safe temp files) |
 
 **Diff transport — documented choice.** `tortoiseudiff -` (stdin form) cannot
 be combined with `startDetached`: Qt hands a detached child a pipe on stdin
@@ -376,10 +389,12 @@ test; no X server or Xvfb required):
   orphan root, empty repo, lane stability across reloads) and the table
   model roles.
 - `tst_launcher` — the tool launcher contracts with fake binaries on PATH:
-  exact argv per §B1/§5.3 (`tortoiseblame <file> --rev <rev>`,
-  `tortoiseudiff <file>`, `tortoiseidiff <left> <right>`), working directory,
-  PATH resolution, the missing-binary error path, the non-blocking detached
-  start, the diff temp-file lifecycle and the binary-safe HEAD extraction.
+  exact argv per §B1/§5.3/§C1 (`tortoiseblame <file> --rev <rev>`,
+  `tortoiseudiff <file>`, `tortoiseidiff <left> <right>` and the
+  `tortoisemerge` three-way form), working directory, PATH resolution, the
+  missing-binary error path, the non-blocking detached start, the diff
+  temp-file lifecycle, binary-safe HEAD extraction and conflict-stage
+  extraction (including missing-stage and missing-worktree-file errors).
 - `tst_dialogs` — constructs each phase-1 dialog offscreen and verifies data
   wiring (model contents, widget lookup, diff loading, config filter).
 - `tst_dialogs2` — constructs every phase-2 dialog offscreen against fixture
@@ -389,15 +404,16 @@ test; no X server or Xvfb required):
   tag create through the Tag manager, stash save through the Stash manager
   (including an end-to-end keep-index run asserting the staged content
   survives in index and work tree), revert/rename/ignore/export through
-  their dialogs, the cleanup preview
-  tree, the Settings "External tools" round-trip, the CommitHistory file
+  their dialogs, the Resolve dialog's TortoiseMerge action availability,
+  the cleanup preview tree, the Settings "External tools" round-trip, the CommitHistory file
   (dedupe, 25-entry cap) and the Log dialog's "Copy SHA" action.
 - `tst_dialogs3` — the Wave-B wiring offscreen: the Revision Graph dialog
   (model/lanes/delegate column, start revision, details pane, empty repo)
   and the context-menu launcher actions against fake tools on PATH: Log
   dialog Blame/revision diff/file diff/revision-graph action, Commit dialog
-  TortoiseUDiff (staged and unstaged) and Compare-images with the extracted
-  HEAD image.
+  TortoiseUDiff (staged and unstaged), Compare-images with the extracted
+  HEAD image, and the Resolve dialog's TortoiseMerge launch with exact stage
+  contents and no implicit staging.
 - `tst_wavec` — the Wave-C features offscreen: the bugtraq regex parsing
   matrix (capture-group/whole-match fallback, anchors, case sensitivity,
   dedupe order, `%BUGID%` percent-encoding) and config resolution

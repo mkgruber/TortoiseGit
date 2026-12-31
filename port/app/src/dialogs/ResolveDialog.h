@@ -8,11 +8,9 @@ class QLabel;
 class QPushButton;
 class QTableWidget;
 
-// Resolve dialog: the list of unmerged paths with per-file actions —
-// stage (git add), unstage (git restore --staged), mark resolved (git add),
-// and "open in merge tool", which launches `git mergetool --no-prompt` with
-// the merge.tool configured in Settings. TortoiseMerge itself is Wave C
-// (see README); until then external / git mergetool tools are used.
+// Resolve dialog: the list of unmerged paths with per-file actions to stage,
+// unstage, mark resolved, open TortoiseMerge, or run the configured git
+// mergetool.
 class ResolveDialog : public QDialog
 {
     Q_OBJECT
@@ -27,6 +25,7 @@ private slots:
     void onUnstageClicked();
     void onMarkResolvedClicked();
     void onMergetoolClicked();
+    void onTortoiseMergeClicked();
     void onAbortMergeClicked();
     void onAsyncFinished(const GitService::Result &result);
 
@@ -39,6 +38,7 @@ private:
     QPushButton *m_unstageButton;
     QPushButton *m_resolveButton;
     QPushButton *m_mergetoolButton;
+    QPushButton *m_tortoisemergeButton;
     QPushButton *m_abortButton;
     QLabel *m_statusLabel;
 };

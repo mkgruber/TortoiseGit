@@ -515,9 +515,11 @@ void tst_Dialogs2::resolveDialogMarkResolved()
     auto *unstageButton = dialog.findChild<QPushButton *>(QStringLiteral("unstageButton"));
     auto *resolveButton = dialog.findChild<QPushButton *>(QStringLiteral("resolveButton"));
     auto *mergetoolButton = dialog.findChild<QPushButton *>(QStringLiteral("mergetoolButton"));
+    auto *tortoisemergeButton = dialog.findChild<QPushButton *>(QStringLiteral("tortoisemergeButton"));
     auto *abortButton = dialog.findChild<QPushButton *>(QStringLiteral("abortButton"));
-    QVERIFY(stageButton && unstageButton && resolveButton && mergetoolButton && abortButton);
+    QVERIFY(stageButton && unstageButton && resolveButton && mergetoolButton && tortoisemergeButton && abortButton);
     QVERIFY(stageButton->isEnabled());
+    QVERIFY(tortoisemergeButton->isEnabled());
     QVERIFY(abortButton->isEnabled());   // a merge is in progress
 
     // "mark resolved" stages the path: the conflict disappears

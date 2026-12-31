@@ -400,8 +400,23 @@ bool GitService::fileExistsInRevision(const QString &rev, const QString &path) c
 bool GitService::extractRevisionFile(const QString &rev, const QString &path, const QString &targetPath,
                                     QString *errorOut) const
 {
-    // `git show <rev>:<path>` writes the raw bytes; Result::stdOut is a
-    // QString (UTF-8 lossy), so the process is run with byte output here.
+    return extractObject(QStringLiteral("%1:%2").arg(rev, path), targetPath, errorOut);
+}
+
+bool GitService::extractConflictStage(int stage, const QString &path, const QString &targetPath,
+                                      QString *errorOut) const
+{
+    if (stage < 1 || stage > 3) {
+        if (errorOut)
+            *errorOut = QStringLiteral("invalid conflict stage %1 (expected 1, 2, or 3)").arg(stage);
+        return false;
+    }
+    return extractObject(QStringLiteral(":%1:%2").arg(stage).arg(path), targetPath, errorOut);
+}
+
+bool GitService::extractObject(const QString &objectSpec, const QString &targetPath, QString *errorOut) const
+{
+    // `git show <object>` writes raw bytes; Result::stdOut is UTF-8 lossy.
     QProcess process;
     if (!m_workDir.isEmpty())
         process.setWorkingDirectory(m_workDir);
@@ -409,11 +424,10 @@ bool GitService::extractRevisionFile(const QString &rev, const QString &path, co
     env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
     env.insert(QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0"));
     process.setProcessEnvironment(env);
-    process.start(QStringLiteral("git"), {QStringLiteral("show"),
-                                         QStringLiteral("%1:%2").arg(rev, path)});
+    process.start(QStringLiteral("git"), {QStringLiteral("show"), objectSpec});
     if (!process.waitForStarted(5000) || !process.waitForFinished(DefaultTimeoutMs)) {
         if (errorOut)
-            *errorOut = QStringLiteral("failed to run git show %1:%2").arg(rev, path);
+            *errorOut = QStringLiteral("failed to run git show %1").arg(objectSpec);
         return false;
     }
     if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
