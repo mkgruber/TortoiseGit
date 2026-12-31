@@ -11,9 +11,9 @@ overlay icons (Nautilus emblems) fed by the `tgitcache` status cache
 (ROADMAP-PHASE2.md section 5.2, the binding B3 overlay flow).
 
 Commands (Wave B): `clone` (background of non-worktree directories only)
-plus the worktree commands `about`, `commit`, `log`, `sync`, `switch`,
-`merge`, `rebase`, `revert`, `cleanup`, `resolve`, `tag`, `stash`,
-`rename`, `ignore`, `export`, `settings`.
+plus the worktree commands `commit`, `log`, `revisiongraph`, `sync`,
+`switch`, `merge`, `rebase`, `revert`, `cleanup`, `resolve`, `tag`, `stash`,
+`rename`, `ignore`, `export`, `settings`, `about`.
 
 ## What is in here
 
@@ -143,7 +143,7 @@ and the real `update_file_info(file, update_complete)` vfunc shape
 returning `(OperationResult, handle)` — verified with python3-nautilus
 4.0.1 on Debian 13.
 
-Test focus: menu construction for the seventeen commands (labels, order,
+Test focus: menu construction for the eighteen commands (labels, order,
 enable states, selections), worktree detection against real fixture
 repositories, the CLI-conform launch argv (incl. the rename/ignore
 prefill flags), the B3 overlay flow (registration idempotence, per-file

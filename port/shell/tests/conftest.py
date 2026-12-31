@@ -33,19 +33,18 @@ PACKAGING = os.path.join(REPO_ROOT, "port", "packaging")
 EMBLEM_ICON_DIR = os.path.join(PORT_SHELL, "icons", "hicolor", "scalable",
                                "emblems")
 
-# The sixteen worktree commands of the submenu in display order (the five
-# Phase 1 commands plus the twelve Wave A app commands, ROADMAP-PHASE2.md
-# section 5.1), plus Clone which is offered on the background of
-# non-worktree directories.
+# The seventeen worktree commands of the submenu in display order, plus
+# Clone which is offered on the background of non-worktree directories.
 EXPECTED_COMMANDS = [
-    "commit", "log", "sync", "switch", "merge", "rebase", "revert",
-    "cleanup", "resolve", "tag", "stash", "rename", "ignore", "export",
-    "settings", "about",
+    "commit", "log", "revisiongraph", "sync", "switch", "merge", "rebase",
+    "revert", "cleanup", "resolve", "tag", "stash", "rename", "ignore",
+    "export", "settings", "about",
 ]
 EXPECTED_LABELS = [
-    "Commit...", "Show Log...", "Sync...", "Switch/Checkout...", "Merge...",
-    "Rebase...", "Revert...", "Cleanup", "Resolve...", "Tag...", "Stash...",
-    "Rename...", "Ignore...", "Export...", "Settings...", "About",
+    "Commit...", "Show Log...", "Revision Graph...", "Sync...",
+    "Switch/Checkout...", "Merge...", "Rebase...", "Revert...", "Cleanup",
+    "Resolve...", "Tag...", "Stash...", "Rename...", "Ignore...", "Export...",
+    "Settings...", "About",
 ]
 EXPECTED_CLONE_COMMAND = "clone"
 EXPECTED_CLONE_LABEL = "Clone..."

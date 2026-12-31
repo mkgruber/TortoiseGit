@@ -13,12 +13,12 @@ consume the cache CLI (ROADMAP-PHASE2.md section 5.2).
 Context menu
 ------------
 
-Inside a git worktree the "TortoiseGit" submenu offers the seventeen Wave-B
-commands (``COMMANDS`` plus ``CLONE_COMMAND``), ordered in the same groups
-upstream TortoiseProc uses (nautilus-python exposes no menu separators, so
-the upstream separator groups appear as ordered blocks):
+The "TortoiseGit" submenu offers eighteen total commands: seventeen
+worktree commands in ``COMMANDS`` plus ``CLONE_COMMAND``, ordered in the
+same groups upstream TortoiseProc uses (nautilus-python exposes no menu
+separators, so the upstream separator groups appear as ordered blocks):
 
-    Commit...      Show Log...   Sync...
+    Commit...      Show Log...   Revision Graph...  Sync...
     Switch/Checkout...  Merge...  Rebase...  Revert...  Cleanup
     Resolve...     Tag...        Stash...
     Rename...      Ignore...     Export...
@@ -93,11 +93,10 @@ TGITCACHE_BINARY = "tgitcache"
 
 #: Commands shown in the submenu inside a git worktree, in display order.
 #: (command name passed to ``tortoisegit --command``, user visible label).
-#: The five Phase 1 commands plus the twelve Wave A app commands
-#: (ROADMAP-PHASE2.md section 5.1).
 COMMANDS = (
     ("commit", "Commit..."),
     ("log", "Show Log..."),
+    ("revisiongraph", "Revision Graph..."),
     ("sync", "Sync..."),
     ("switch", "Switch/Checkout..."),
     ("merge", "Merge..."),
@@ -181,6 +180,7 @@ _TIPS = {
     "about": "Show the About dialog",
     "commit": "Open the commit dialog for this worktree",
     "log": "Show the revision log of this worktree",
+    "revisiongraph": "Show the revision graph of this worktree",
     "sync": "Pull, fetch and push this worktree",
     "settings": "Open the TortoiseGit settings",
     "clone": "Clone a repository into this folder",

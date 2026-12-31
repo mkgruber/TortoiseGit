@@ -14,14 +14,14 @@
 # and the launch of the tortoisegit app happen in tortoisegit-menu.sh
 # (PORTING.md section 5 + ROADMAP-PHASE2.md section 5.1 CLI contracts),
 # which degrades gracefully when the app is not installed.  The command set
-# mirrors the Nautilus extension (clone + the sixteen worktree commands).
+# mirrors the Nautilus extension (clone + the seventeen worktree commands).
 #
 # Overlay icons for Dolphin (KIO slave) are out of scope for this wave;
 # Nautilus/Nemo emblems are covered by the nautilus extension.
 Type=Service
 X-KDE-ServiceTypes=KonqPopupMenu/Plugin
 MimeType=inode/directory;
-Actions=tgit-clone;tgit-commit;tgit-log;tgit-sync;tgit-switch;tgit-merge;tgit-rebase;tgit-revert;tgit-cleanup;tgit-resolve;tgit-tag;tgit-stash;tgit-rename;tgit-ignore;tgit-export;tgit-settings;tgit-about;
+Actions=tgit-clone;tgit-commit;tgit-log;tgit-revisiongraph;tgit-sync;tgit-switch;tgit-merge;tgit-rebase;tgit-revert;tgit-cleanup;tgit-resolve;tgit-tag;tgit-stash;tgit-rename;tgit-ignore;tgit-export;tgit-settings;tgit-about;
 X-KDE-Priority=TopLevel
 X-KDE-Submenu=TortoiseGit
 Icon=tortoisegit
@@ -40,6 +40,11 @@ Exec=tortoisegit-menu.sh commit %F
 Name=Show Log...
 Icon=tortoisegit
 Exec=tortoisegit-menu.sh log %F
+
+[Desktop Action tgit-revisiongraph]
+Name=Revision Graph...
+Icon=tortoisegit
+Exec=tortoisegit-menu.sh revisiongraph %F
 
 [Desktop Action tgit-sync]
 Name=Sync...

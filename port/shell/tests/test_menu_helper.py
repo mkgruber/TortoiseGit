@@ -218,11 +218,10 @@ class TestUsage:
         result = run_helper("--help")
         assert result.returncode == 0
         assert "Usage" in result.stdout
-        for command in ("clone", "switch", "merge", "rebase", "revert",
-                        "cleanup", "resolve", "tag", "stash", "rename",
-                        "ignore", "export", "about", "commit", "log",
-                        "sync", "settings"):
-            assert command in result.stdout
+        normalized = " ".join(result.stdout.split())
+        expected = ("Commands: clone (no worktree needed; the clicked directory "
+                    "is the clone target), " + ", ".join(EXPECTED_COMMANDS))
+        assert expected in normalized
 
     def test_version(self):
         result = run_helper("--version")
