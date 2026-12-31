@@ -40,10 +40,11 @@ jobs:
       - name: List artifacts (§B2 contract)
         run: |
           ls -la build/qm/
-          for lang in de es fr ru; do
+          while IFS= read -r lang; do
+            [ -n "$lang" ] || continue
             test -s "build/qm/tortoisegit_${lang}.qm" \
               || { echo "FAIL: missing tortoisegit_${lang}.qm"; exit 1; }
-          done
+          done < port/translations/languages.txt
 
       - name: Test (pytest via CTest)
         run: ctest --test-dir build --output-on-failure

@@ -6,10 +6,11 @@ project(tortoisegit_translations
     LANGUAGES NONE)
 
 # ---------------------------------------------------------------------------
-# Languages (starting set per the wave-B brief; scale by adding codes here —
-# the converter handles every upstream Languages/Tortoise_<lang>.po).
+# Languages (one upstream catalog code per line in languages.txt). CMake,
+# the tests and the packaging checks all consume this same manifest.
 # ---------------------------------------------------------------------------
-set(TORTOISEGIT_TRANSLATION_LANGUAGES "de;es;fr;ru" CACHE STRING
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/languages.txt" _default_languages)
+set(TORTOISEGIT_TRANSLATION_LANGUAGES "${_default_languages}" CACHE STRING
     "Translation languages to maintain (upstream Languages/Tortoise_<lang>.po)")
 
 # ---------------------------------------------------------------------------

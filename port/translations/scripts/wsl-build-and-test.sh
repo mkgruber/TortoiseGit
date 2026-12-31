@@ -28,7 +28,8 @@ echo "== Building .qm artifacts (lrelease + qtbase copies)"
 cmake --build "${BUILD_DIR}" --parallel "${JOBS}"
 
 echo "== Checking artifacts (B2 contract: tortoisegit_<lang>.qm)"
-for lang in de es fr ru; do
+while IFS= read -r lang; do
+    [[ -n "${lang}" ]] || continue
     qm="${BUILD_DIR}/qm/tortoisegit_${lang}.qm"
     if [[ ! -s "${qm}" ]]; then
         echo "FAIL: missing or empty ${qm}" >&2
@@ -40,7 +41,7 @@ for lang in de es fr ru; do
     else
         echo "  note: no system qtbase_${lang}.qm (apt install qt6-translations-l10n)"
     fi
-done
+done < "${SRC_DIR}/languages.txt"
 
 echo "== Testing (pytest via CTest)"
 ctest --test-dir "${BUILD_DIR}" --output-on-failure
@@ -50,8 +51,9 @@ STAGE="$(mktemp -d)/usr"
 cmake --install "${BUILD_DIR}" --prefix "${STAGE}"
 find "${STAGE}/share/tortoisegit/translations" -name '*.qm' -printf '%f\n' | sort
 count="$(find "${STAGE}/share/tortoisegit/translations" -name 'tortoisegit_*.qm' | wc -l)"
-if [[ "${count}" -lt 4 ]]; then
-    echo "FAIL: expected at least 4 tortoisegit_*.qm below share/tortoisegit/translations, found ${count}" >&2
+expected="$(grep -c . "${SRC_DIR}/languages.txt")"
+if [[ "${count}" -ne "${expected}" ]]; then
+    echo "FAIL: expected ${expected} tortoisegit_*.qm below share/tortoisegit/translations, found ${count}" >&2
     exit 1
 fi
 

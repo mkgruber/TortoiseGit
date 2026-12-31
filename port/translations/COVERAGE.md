@@ -7,10 +7,191 @@ Template: lupdate over port/app/src, port/udiff/src, port/idiff/src, port/blame/
 
 | Language | Messages | Translated | Fuzzy skipped | Untranslated upstream | No upstream match | Coverage |
 |---|---|---|---|---|---|---|
+| bg | 477 | 91 | 0 | 5 | 381 | 19.1% |
+| ca | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| cs | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| da | 477 | 76 | 0 | 20 | 381 | 15.9% |
 | de | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| el | 477 | 80 | 0 | 16 | 381 | 16.8% |
 | es | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| fa | 477 | 86 | 0 | 10 | 381 | 18.0% |
+| fi | 477 | 77 | 0 | 19 | 381 | 16.1% |
 | fr | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| he | 477 | 77 | 0 | 19 | 381 | 16.1% |
+| hu | 477 | 81 | 0 | 15 | 381 | 17.0% |
+| id | 477 | 80 | 0 | 16 | 381 | 16.8% |
+| it | 477 | 93 | 0 | 3 | 381 | 19.5% |
+| ja | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| ko | 477 | 94 | 0 | 2 | 381 | 19.7% |
+| lt | 477 | 66 | 0 | 30 | 381 | 13.8% |
+| nl | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| oc | 477 | 77 | 0 | 19 | 381 | 16.1% |
+| pl | 477 | 94 | 0 | 2 | 381 | 19.7% |
+| pt_BR | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| pt_PT | 477 | 81 | 0 | 15 | 381 | 17.0% |
+| ro | 477 | 95 | 0 | 1 | 381 | 19.9% |
 | ru | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| sk | 477 | 90 | 0 | 6 | 381 | 18.9% |
+| sl | 477 | 57 | 0 | 39 | 381 | 11.9% |
+| sq | 477 | 79 | 0 | 17 | 381 | 16.6% |
+| sr@Cyrl | 477 | 62 | 0 | 34 | 381 | 13.0% |
+| sr@latin | 477 | 83 | 0 | 13 | 381 | 17.4% |
+| sv | 477 | 95 | 0 | 1 | 381 | 19.9% |
+| ta_IN | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| th | 477 | 71 | 0 | 25 | 381 | 14.9% |
+| tr | 477 | 92 | 0 | 4 | 381 | 19.3% |
+| uk | 477 | 90 | 0 | 6 | 381 | 18.9% |
+| vi | 477 | 87 | 0 | 9 | 381 | 18.2% |
+| zh_CN | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| zh_TW | 477 | 96 | 0 | 0 | 381 | 20.1% |
+
+## bg — `Languages/Tortoise_bg.po` → `ts/tortoisegit_bg.ts`
+
+- port messages: 477; translated from upstream: 91 (19.1% coverage)
+- untranslated port strings: 386 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 5
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## ca — `Languages/Tortoise_ca.po` → `ts/tortoisegit_ca.ts`
+
+- port messages: 477; translated from upstream: 96 (20.1% coverage)
+- untranslated port strings: 381 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 0
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## cs — `Languages/Tortoise_cs.po` → `ts/tortoisegit_cs.ts`
+
+- port messages: 477; translated from upstream: 96 (20.1% coverage)
+- untranslated port strings: 381 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 0
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 4
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## da — `Languages/Tortoise_da.po` → `ts/tortoisegit_da.ts`
+
+- port messages: 477; translated from upstream: 76 (15.9% coverage)
+- untranslated port strings: 401 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 20
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
 
 ## de — `Languages/Tortoise_de.po` → `ts/tortoisegit_de.ts`
 
@@ -18,6 +199,43 @@ Template: lupdate over port/app/src, port/udiff/src, port/idiff/src, port/blame/
 - untranslated port strings: 381 (marked `unfinished` + TODO in the .ts file)
   - fuzzy upstream entries skipped: 0
   - untranslated upstream entries: 0
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## el — `Languages/Tortoise_el.po` → `ts/tortoisegit_el.ts`
+
+- port messages: 477; translated from upstream: 80 (16.8% coverage)
+- untranslated port strings: 397 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 16
   - no upstream counterpart: 381
 - upstream plural forms (nplurals): 2
 - upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
@@ -86,12 +304,567 @@ Template: lupdate over port/app/src, port/udiff/src, port/idiff/src, port/blame/
   - `CloneDialog`: Clone into directory
   - … 341 more — see the TODO markers in the .ts file
 
+## fa — `Languages/Tortoise_fa.po` → `ts/tortoisegit_fa.ts`
+
+- port messages: 477; translated from upstream: 86 (18.0% coverage)
+- untranslated port strings: 391 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 10
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## fi — `Languages/Tortoise_fi.po` → `ts/tortoisegit_fi.ts`
+
+- port messages: 477; translated from upstream: 77 (16.1% coverage)
+- untranslated port strings: 400 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 19
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
 ## fr — `Languages/Tortoise_fr.po` → `ts/tortoisegit_fr.ts`
 
 - port messages: 477; translated from upstream: 96 (20.1% coverage)
 - untranslated port strings: 381 (marked `unfinished` + TODO in the .ts file)
   - fuzzy upstream entries skipped: 0
   - untranslated upstream entries: 0
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 3
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## he — `Languages/Tortoise_he.po` → `ts/tortoisegit_he.ts`
+
+- port messages: 477; translated from upstream: 77 (16.1% coverage)
+- untranslated port strings: 400 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 19
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 3
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## hu — `Languages/Tortoise_hu.po` → `ts/tortoisegit_hu.ts`
+
+- port messages: 477; translated from upstream: 81 (17.0% coverage)
+- untranslated port strings: 396 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 15
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## id — `Languages/Tortoise_id.po` → `ts/tortoisegit_id.ts`
+
+- port messages: 477; translated from upstream: 80 (16.8% coverage)
+- untranslated port strings: 397 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 16
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 1
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## it — `Languages/Tortoise_it.po` → `ts/tortoisegit_it.ts`
+
+- port messages: 477; translated from upstream: 93 (19.5% coverage)
+- untranslated port strings: 384 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 3
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 3
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## ja — `Languages/Tortoise_ja.po` → `ts/tortoisegit_ja.ts`
+
+- port messages: 477; translated from upstream: 96 (20.1% coverage)
+- untranslated port strings: 381 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 0
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 1
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## ko — `Languages/Tortoise_ko.po` → `ts/tortoisegit_ko.ts`
+
+- port messages: 477; translated from upstream: 94 (19.7% coverage)
+- untranslated port strings: 383 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 2
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 1
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## lt — `Languages/Tortoise_lt.po` → `ts/tortoisegit_lt.ts`
+
+- port messages: 477; translated from upstream: 66 (13.8% coverage)
+- untranslated port strings: 411 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 30
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 4
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## nl — `Languages/Tortoise_nl.po` → `ts/tortoisegit_nl.ts`
+
+- port messages: 477; translated from upstream: 96 (20.1% coverage)
+- untranslated port strings: 381 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 0
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## oc — `Languages/Tortoise_oc.po` → `ts/tortoisegit_oc.ts`
+
+- port messages: 477; translated from upstream: 77 (16.1% coverage)
+- untranslated port strings: 400 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 19
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## pl — `Languages/Tortoise_pl.po` → `ts/tortoisegit_pl.ts`
+
+- port messages: 477; translated from upstream: 94 (19.7% coverage)
+- untranslated port strings: 383 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 2
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 4
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## pt_BR — `Languages/Tortoise_pt_BR.po` → `ts/tortoisegit_pt_BR.ts`
+
+- port messages: 477; translated from upstream: 96 (20.1% coverage)
+- untranslated port strings: 381 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 0
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 3
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## pt_PT — `Languages/Tortoise_pt_PT.po` → `ts/tortoisegit_pt_PT.ts`
+
+- port messages: 477; translated from upstream: 81 (17.0% coverage)
+- untranslated port strings: 396 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 15
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 3
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## ro — `Languages/Tortoise_ro.po` → `ts/tortoisegit_ro.ts`
+
+- port messages: 477; translated from upstream: 95 (19.9% coverage)
+- untranslated port strings: 382 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 1
   - no upstream counterpart: 381
 - upstream plural forms (nplurals): 3
 - upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
@@ -131,6 +904,487 @@ Template: lupdate over port/app/src, port/udiff/src, port/idiff/src, port/blame/
   - untranslated upstream entries: 0
   - no upstream counterpart: 381
 - upstream plural forms (nplurals): 4
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## sk — `Languages/Tortoise_sk.po` → `ts/tortoisegit_sk.ts`
+
+- port messages: 477; translated from upstream: 90 (18.9% coverage)
+- untranslated port strings: 387 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 6
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 4
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## sl — `Languages/Tortoise_sl.po` → `ts/tortoisegit_sl.ts`
+
+- port messages: 477; translated from upstream: 57 (11.9% coverage)
+- untranslated port strings: 420 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 39
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 4
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## sq — `Languages/Tortoise_sq.po` → `ts/tortoisegit_sq.ts`
+
+- port messages: 477; translated from upstream: 79 (16.6% coverage)
+- untranslated port strings: 398 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 17
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## sr@Cyrl — `Languages/Tortoise_sr@Cyrl.po` → `ts/tortoisegit_sr@Cyrl.ts`
+
+- port messages: 477; translated from upstream: 62 (13.0% coverage)
+- untranslated port strings: 415 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 34
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 3
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## sr@latin — `Languages/Tortoise_sr@latin.po` → `ts/tortoisegit_sr@latin.ts`
+
+- port messages: 477; translated from upstream: 83 (17.4% coverage)
+- untranslated port strings: 394 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 13
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 3
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## sv — `Languages/Tortoise_sv.po` → `ts/tortoisegit_sv.ts`
+
+- port messages: 477; translated from upstream: 95 (19.9% coverage)
+- untranslated port strings: 382 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 1
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## ta_IN — `Languages/Tortoise_ta_IN.po` → `ts/tortoisegit_ta_IN.ts`
+
+- port messages: 477; translated from upstream: 96 (20.1% coverage)
+- untranslated port strings: 381 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 0
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## th — `Languages/Tortoise_th.po` → `ts/tortoisegit_th.ts`
+
+- port messages: 477; translated from upstream: 71 (14.9% coverage)
+- untranslated port strings: 406 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 25
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 1
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## tr — `Languages/Tortoise_tr.po` → `ts/tortoisegit_tr.ts`
+
+- port messages: 477; translated from upstream: 92 (19.3% coverage)
+- untranslated port strings: 385 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 4
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 2
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## uk — `Languages/Tortoise_uk.po` → `ts/tortoisegit_uk.ts`
+
+- port messages: 477; translated from upstream: 90 (18.9% coverage)
+- untranslated port strings: 387 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 6
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 4
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## vi — `Languages/Tortoise_vi.po` → `ts/tortoisegit_vi.ts`
+
+- port messages: 477; translated from upstream: 87 (18.2% coverage)
+- untranslated port strings: 390 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 9
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 1
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## zh_CN — `Languages/Tortoise_zh_CN.po` → `ts/tortoisegit_zh_CN.ts`
+
+- port messages: 477; translated from upstream: 96 (20.1% coverage)
+- untranslated port strings: 381 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 0
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 1
+- upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
+- sample of port strings without an upstream counterpart:
+  - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)
+  - `AboutDialog`: Running on Qt %1
+  - `AboutDialog`: A cross-platform port of TortoiseGit, the Windows\nshell extension for git ve...
+  - `AboutDialog`: License: GNU General Public License, version 2 (GPLv2)\nSee the LICENSE file ...
+  - `AboutDialog`: Project: <a href="https://tortoisegit.org">https://tortoisegit.org</a><br/>So...
+  - `CleanupDialog`: TortoiseGit - Cleanup (%1)
+  - `CleanupDialog`: Preview of what git clean would remove. Check the entries to delete; director...
+  - `CleanupDialog`: Refresh preview
+  - `CleanupDialog`: git clean preview failed: %1
+  - `CleanupDialog`: Untracked files
+  - `CleanupDialog`: Untracked directories
+  - `CleanupDialog`: Ignored files
+  - `CleanupDialog`: Nothing to clean - no untracked or ignored paths.
+  - `CleanupDialog`: %1 path(s) would be removed.
+  - `CleanupDialog`: No paths selected.
+  - `CleanupDialog`: Cleanup
+  - `CleanupDialog`: Remove %1 untracked and %2 ignored path(s)?\nThis cannot be undone.
+  - `CleanupDialog`: Cleaned up.
+  - `CleanupDialog`: git clean failed: %1
+  - `CloneDialog`: TortoiseGit - Clone
+  - `CloneDialog`: Repository URL:
+  - `CloneDialog`: Clone into:
+  - `CloneDialog`: Include submodules (recursive)
+  - `CloneDialog`: Progress of git clone appears here
+  - `CloneDialog`: Clone into directory
+  - … 341 more — see the TODO markers in the .ts file
+
+## zh_TW — `Languages/Tortoise_zh_TW.po` → `ts/tortoisegit_zh_TW.ts`
+
+- port messages: 477; translated from upstream: 96 (20.1% coverage)
+- untranslated port strings: 381 (marked `unfinished` + TODO in the .ts file)
+  - fuzzy upstream entries skipped: 0
+  - untranslated upstream entries: 0
+  - no upstream counterpart: 381
+- upstream plural forms (nplurals): 1
 - upstream po entries: 2690 (43 accelerator-only, 0 obsolete, 0 duplicates); used by the port: 53; not used by the port: 2593
 - sample of port strings without an upstream counterpart:
   - `AboutDialog`: tortoisegit %1 - cross-platform port (phase 1)

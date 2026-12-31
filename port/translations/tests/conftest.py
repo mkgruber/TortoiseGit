@@ -21,8 +21,9 @@ PO_DIR = os.path.join(REPO_ROOT, "Languages")
 if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
-# languages with committed catalogs (starting set)
-LANGUAGES = ["de", "es", "fr", "ru"]
+LANGUAGES_FILE = os.path.join(COMPONENT_DIR, "languages.txt")
+with open(LANGUAGES_FILE, encoding="utf-8") as manifest:
+    LANGUAGES = [line.strip() for line in manifest if line.strip()]
 
 
 def find_tool(names):

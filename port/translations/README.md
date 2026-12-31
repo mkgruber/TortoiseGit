@@ -1,10 +1,9 @@
 # port/translations — i18n pipeline for the TortoiseGit cross-platform port
 
-Wave-B component of the port (Phase 2). It maintains the port's Qt
-translations and reuses the ~30 upstream `Languages/Tortoise_*.po` catalogues
-as the translation source. **Artifacts + tooling only** — the app-side
-language picker and `.qm` loading are wired in Wave C (`port/app` is not
-touched by this component).
+This component maintains the port's Qt translations and reuses every
+upstream `Languages/Tortoise_*.po` catalog as a translation source. The
+app-side language picker and `.qm` loading live in `port/app`; this project
+owns the shared language manifest, catalogs, conversion tools and artifacts.
 
 Pipeline (inputs are read-only):
 
@@ -66,10 +65,43 @@ per-language breakdowns: [COVERAGE.md](COVERAGE.md).
 
 | Language | Messages | Translated | Fuzzy skipped | Untranslated upstream | No upstream match | Coverage |
 |---|---|---|---|---|---|---|
+| bg | 477 | 91 | 0 | 5 | 381 | 19.1% |
+| ca | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| cs | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| da | 477 | 76 | 0 | 20 | 381 | 15.9% |
 | de | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| el | 477 | 80 | 0 | 16 | 381 | 16.8% |
 | es | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| fa | 477 | 86 | 0 | 10 | 381 | 18.0% |
+| fi | 477 | 77 | 0 | 19 | 381 | 16.1% |
 | fr | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| he | 477 | 77 | 0 | 19 | 381 | 16.1% |
+| hu | 477 | 81 | 0 | 15 | 381 | 17.0% |
+| id | 477 | 80 | 0 | 16 | 381 | 16.8% |
+| it | 477 | 93 | 0 | 3 | 381 | 19.5% |
+| ja | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| ko | 477 | 94 | 0 | 2 | 381 | 19.7% |
+| lt | 477 | 66 | 0 | 30 | 381 | 13.8% |
+| nl | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| oc | 477 | 77 | 0 | 19 | 381 | 16.1% |
+| pl | 477 | 94 | 0 | 2 | 381 | 19.7% |
+| pt_BR | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| pt_PT | 477 | 81 | 0 | 15 | 381 | 17.0% |
+| ro | 477 | 95 | 0 | 1 | 381 | 19.9% |
 | ru | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| sk | 477 | 90 | 0 | 6 | 381 | 18.9% |
+| sl | 477 | 57 | 0 | 39 | 381 | 11.9% |
+| sq | 477 | 79 | 0 | 17 | 381 | 16.6% |
+| sr@Cyrl | 477 | 62 | 0 | 34 | 381 | 13.0% |
+| sr@latin | 477 | 83 | 0 | 13 | 381 | 17.4% |
+| sv | 477 | 95 | 0 | 1 | 381 | 19.9% |
+| ta_IN | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| th | 477 | 71 | 0 | 25 | 381 | 14.9% |
+| tr | 477 | 92 | 0 | 4 | 381 | 19.3% |
+| uk | 477 | 90 | 0 | 6 | 381 | 18.9% |
+| vi | 477 | 87 | 0 | 9 | 381 | 18.2% |
+| zh_CN | 477 | 96 | 0 | 0 | 381 | 20.1% |
+| zh_TW | 477 | 96 | 0 | 0 | 381 | 20.1% |
 
 The coverage is intentionally honest: the port's Qt UI text is re-authored
 prose, not a copy of the MFC resources, so only strings that exist verbatim
@@ -106,29 +138,29 @@ work queue) — see "Matching rules" below.
 
 ## Adding a language
 
-1. Add the code to `TORTOISEGIT_TRANSLATION_LANGUAGES` in `CMakeLists.txt`
-   (e.g. `set(... "de;es;fr;ru;nl")`). The converter works for **every**
-   upstream `Languages/Tortoise_<lang>.po` — no per-language code needed
-   (gettext plural forms are read from each file's `Plural-Forms` header).
+1. Add the code to `languages.txt`, one code per line in sorted order. CMake,
+   the tests and packaging all read this manifest. The converter works for
+   every upstream `Languages/Tortoise_<lang>.po` — no per-language code is
+   needed (gettext plural forms come from each file's `Plural-Forms` header).
 2. Run the maintenance script (or `cmake --build build --target update_ts`
    then `--target import_po`): this creates `ts/tortoisegit_<lang>.ts`,
    imports the upstream translations and refreshes `COVERAGE.md`.
 3. Rebuild (`translations_release`) — the new `tortoisegit_<lang>.qm` is
    produced automatically; `qtbase_<lang>.qm` is copied if the system has it.
-4. Commit `ts/tortoisegit_<lang>.ts` + `CMakeLists.txt` + `COVERAGE.md` and
-   update the coverage table in this README (the honesty test enforces both
-   stay in sync).
+4. Commit `languages.txt`, the new `ts/tortoisegit_<lang>.ts` and
+   `COVERAGE.md`, and update the coverage table in this README (the honesty
+   test enforces that all three stay in sync).
 
-Upstream ships ~29 more languages (`Languages/` — cs, it, ja, ko, nl, pl,
-pt_BR, pt_PT, sv, uk, zh_CN, zh_TW, …) that can be added exactly this way;
-starting set for this wave is **de, es, fr, ru** per the wave-B brief.
+The manifest currently covers all **37** upstream catalogs. A test compares
+it with `Languages/Tortoise_*.po` so a newly added upstream catalog cannot be
+silently omitted.
 
 ## Tests (`tests/`, pytest)
 
 * `test_ts_validity.py` — committed `.ts` are valid Qt Linguist XML with
   consistent contexts; **fresh-lupdate drift check (tolerance 0)** when
   lupdate is installed.
-* `test_qm_production.py` — every starting language produces a
+* `test_qm_production.py` — every manifest language produces a
   non-empty `tortoisegit_<lang>.qm`; the compiled `.qm` is larger than an
   untranslated control, proving the imports reach the artifact.
 * `test_converter.py` — po→ts→parse round-trip is lossless for matched

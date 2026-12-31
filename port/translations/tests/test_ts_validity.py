@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from conftest import LANGUAGES
+from conftest import LANGUAGES, PO_DIR
 
 ALLOWED_TRANSLATION_TYPES = {None, "unfinished", "vanished", "obsolete"}
 
@@ -37,6 +37,16 @@ def all_keys(root):
     return sorted(message_key(c, m) for c, m in iter_messages(root))
 
 
+def test_language_manifest_matches_upstream_catalogs():
+    expected = sorted(
+        name[len("Tortoise_"):-len(".po")]
+        for name in os.listdir(PO_DIR)
+        if name.startswith("Tortoise_") and name.endswith(".po")
+    )
+    assert LANGUAGES == expected
+    assert len(LANGUAGES) == len(set(LANGUAGES))
+
+
 def test_committed_ts_are_valid_xml(ts_files):
     for lang, path in ts_files.items():
         root = load_ts(path)
@@ -44,7 +54,8 @@ def test_committed_ts_are_valid_xml(ts_files):
         assert root.get("version"), "%s: missing TS version attribute" % path
         language = root.get("language")
         assert language, "%s: missing TS language attribute" % path
-        assert language == lang or language.startswith(lang + "_") or language.startswith(lang + "-"), (
+        base_language = lang.split("@", 1)[0]
+        assert language == lang or language.startswith(base_language + "_") or language.startswith(base_language + "-"), (
             "%s: language attribute %r does not match file name" % (path, language)
         )
         seen = set()
@@ -67,7 +78,7 @@ def test_committed_ts_are_valid_xml(ts_files):
 
 
 def test_contexts_consistent_across_languages(ts_files):
-    """All starting languages must carry the same source contexts/strings."""
+    """All manifest languages must carry the same source contexts/strings."""
     reference = None
     for lang in LANGUAGES:
         keys = all_keys(load_ts(ts_files[lang]))
