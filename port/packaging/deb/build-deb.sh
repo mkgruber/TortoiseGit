@@ -10,7 +10,7 @@
 # tortoisegit app, the tgit CLI + libtgitcore, the satellite tools
 # (tortoiseudiff, tortoiseidiff, tortoiseblame, tortoisemerge), the status
 # cache (tgitcache CLI + tgitcached daemon, plus its optional systemd user
-# unit), the .qm translation artifacts (share/tortoisegit/translations), and
+# unit), the app .qm and shell .mo translation artifacts, and
 # the shell integration (Nautilus/Nemo extension, Dolphin servicemenus, menu
 # helper, desktop entry, icon) -- i.e. exactly what port/packaging/install.sh
 # --system installs, plus the binaries from the port/ CMake projects.
@@ -24,8 +24,9 @@
 #         TGIT_PKG_JOBS        build jobs   (default: nproc, capped at 6)
 #
 # Requires: build-essential, cmake, ninja-build, pkg-config, libgit2-dev,
-# qt6-base-dev, qt6-base-dev-tools, qt6-l10n-tools (lrelease for the .qm
-# translations), qt6-translations-l10n (Qt's own qtbase_<lang>.qm copies)
+# python3, qt6-base-dev, qt6-base-dev-tools, qt6-l10n-tools (lrelease for the .qm
+# translations), gettext (msgfmt for the shell .mo translations),
+# qt6-translations-l10n (Qt's own qtbase_<lang>.qm copies)
 # and the X11/XKB dev set (TESTENV.md section 2), dpkg, binutils (objdump).
 #
 # shellcheck shell=sh

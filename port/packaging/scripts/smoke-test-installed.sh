@@ -156,7 +156,9 @@ pass "tgitcache unregister/stop (daemon shut down cleanly)"
 for f in \
     /usr/bin/tortoisegit-menu.sh \
     /usr/share/nautilus-python/extensions/tortoisegit_nautilus.py \
+    /usr/share/nautilus-python/extensions/tortoisegit_i18n.py \
     /usr/share/nemo-python/extensions/tortoisegit_nautilus.py \
+    /usr/share/nemo-python/extensions/tortoisegit_i18n.py \
     /usr/share/kio/servicemenus/org.tortoisegit.servicemenu.desktop \
     /usr/share/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop \
     /usr/share/applications/tortoisegit.desktop \
@@ -178,18 +180,27 @@ pass "all shell-integration files present at their install paths (incl. the tgit
 # installed where the app's language picker discovers them; Qt's own qtbase
 # copies ride along when the build distro had them.
 translations_dir=/usr/share/tortoisegit/translations
+shell_translations_dir=/usr/share/tortoisegit/shell-i18n
 app_qm_count=0
+shell_mo_count=0
 while IFS= read -r lang; do
     [ -n "$lang" ] || continue
     [ -s "$translations_dir/tortoisegit_$lang.qm" ] \
         || fail "app translation missing: $translations_dir/tortoisegit_$lang.qm"
+    [ -s "$shell_translations_dir/$lang/LC_MESSAGES/tortoisegit-shell.mo" ] \
+        || fail "shell translation missing for: $lang"
     app_qm_count=$((app_qm_count + 1))
+    shell_mo_count=$((shell_mo_count + 1))
 done < "$languages_file"
 installed_app_count=$(find "$translations_dir" -type f -name 'tortoisegit_*.qm' -print | wc -l)
 [ "$installed_app_count" -eq "$app_qm_count" ] \
     || fail "expected $app_qm_count app translations, found $installed_app_count"
+installed_shell_count=$(find "$shell_translations_dir" -type f -name 'tortoisegit-shell.mo' -print 2>/dev/null | wc -l)
+[ "$installed_shell_count" -eq "$shell_mo_count" ] \
+    || fail "expected $shell_mo_count shell translations, found $installed_shell_count"
 qm_count=$(find "$translations_dir" -type f -name '*.qm' -print | wc -l)
 pass "$app_qm_count app translations and $qm_count total .qm files installed under $translations_dir"
+pass "$shell_mo_count shell translations installed under $shell_translations_dir"
 
 lib=$(find /usr/lib /usr/lib64 -name 'libtgitcore.so.0*' -print 2>/dev/null | sed -n '1p')
 [ -n "$lib" ] || fail "libtgitcore.so.0* not found under /usr/lib or /usr/lib64"
@@ -211,15 +222,32 @@ command -v desktop-file-validate >/dev/null 2>&1 \
 desktop-file-validate /usr/share/applications/tortoisegit.desktop
 pass "desktop-file-validate on the installed desktop entry"
 
-# Syntax-check the Nautilus/Nemo extension when python3 is available
-# (the module itself needs the file-manager GObject typelibs at runtime;
-# a byte-compile is possible without them).
 if command -v python3 >/dev/null 2>&1; then
-    python3 -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile="/tmp/tgit-smoke.pyc", doraise=True)' \
+    python3 - "$languages_file" <<'PY' || fail "an installed shell MO catalog does not parse"
+import gettext
+from pathlib import Path
+import sys
+
+root = Path("/usr/share/tortoisegit/shell-i18n")
+languages = [line.strip() for line in Path(sys.argv[1]).read_text().splitlines() if line.strip()]
+for language in languages:
+    path = root / language / "LC_MESSAGES" / "tortoisegit-shell.mo"
+    with path.open("rb") as handle:
+        catalog = gettext.GNUTranslations(handle)
+    if not catalog.gettext("Commit..."):
+        raise RuntimeError("empty Commit... lookup in %s" % path)
+PY
+    for module in \
         /usr/share/nautilus-python/extensions/tortoisegit_nautilus.py \
-        || fail "the installed Nautilus extension does not byte-compile"
+        /usr/share/nautilus-python/extensions/tortoisegit_i18n.py \
+        /usr/share/nemo-python/extensions/tortoisegit_nautilus.py \
+        /usr/share/nemo-python/extensions/tortoisegit_i18n.py
+    do
+        python3 -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile="/tmp/tgit-smoke.pyc", doraise=True)' \
+            "$module" || fail "the installed module does not byte-compile: $module"
+    done
     rm -f /tmp/tgit-smoke.pyc
-    pass "installed Nautilus extension byte-compiles"
+    pass "all installed shell MO catalogs parse and all Python modules byte-compile"
 fi
 
 printf 'smoke-test: ALL CHECKS PASSED (tortoisegit %s)\n' "$ver"

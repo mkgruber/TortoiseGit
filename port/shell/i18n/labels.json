@@ -1,0 +1,95 @@
+{
+  "domain": "tortoisegit-shell",
+  "commands": [
+    {
+      "command": "clone",
+      "label": "Clone...",
+      "aliases": []
+    },
+    {
+      "command": "commit",
+      "label": "Commit...",
+      "aliases": []
+    },
+    {
+      "command": "log",
+      "label": "Show Log...",
+      "aliases": ["Show log"]
+    },
+    {
+      "command": "revisiongraph",
+      "label": "Revision Graph...",
+      "aliases": ["Revision graph"]
+    },
+    {
+      "command": "sync",
+      "label": "Sync...",
+      "aliases": []
+    },
+    {
+      "command": "switch",
+      "label": "Switch/Checkout...",
+      "aliases": []
+    },
+    {
+      "command": "merge",
+      "label": "Merge...",
+      "aliases": []
+    },
+    {
+      "command": "rebase",
+      "label": "Rebase...",
+      "aliases": []
+    },
+    {
+      "command": "revert",
+      "label": "Revert...",
+      "aliases": []
+    },
+    {
+      "command": "cleanup",
+      "label": "Cleanup",
+      "aliases": ["Clean up"]
+    },
+    {
+      "command": "resolve",
+      "label": "Resolve...",
+      "aliases": []
+    },
+    {
+      "command": "tag",
+      "label": "Tag...",
+      "aliases": []
+    },
+    {
+      "command": "stash",
+      "label": "Stash...",
+      "aliases": []
+    },
+    {
+      "command": "rename",
+      "label": "Rename...",
+      "aliases": []
+    },
+    {
+      "command": "ignore",
+      "label": "Ignore...",
+      "aliases": ["Add to ignore list"]
+    },
+    {
+      "command": "export",
+      "label": "Export...",
+      "aliases": []
+    },
+    {
+      "command": "settings",
+      "label": "Settings...",
+      "aliases": []
+    },
+    {
+      "command": "about",
+      "label": "About",
+      "aliases": []
+    }
+  ]
+}

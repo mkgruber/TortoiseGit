@@ -81,7 +81,7 @@ jobs:
           set -euxo pipefail
           apt-get update
           apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build pkg-config libgit2-dev \
+            build-essential cmake ninja-build pkg-config libgit2-dev gettext python3 \
             qt6-base-dev qt6-base-dev-tools \
             qt6-l10n-tools qt6-translations-l10n \
             libxkbcommon-dev libx11-dev libx11-xcb-dev libxcb1-dev \
@@ -163,8 +163,8 @@ jobs:
           # only its *_en.qm on disk and the built package cannot ship the
           # qtbase_<lang>.qm copies (section B2).
           rm -f /etc/rpm/macros.image-language-conf
-          dnf -y install gcc-c++ cmake ninja-build pkgconf-pkg-config \
-            libgit2-devel qt6-qtbase-devel \
+          dnf -y install gcc-c++ cmake ninja-build pkgconf-pkg-config python3 \
+            libgit2-devel gettext qt6-qtbase-devel \
             qt6-qttools-devel qt6-qttranslations \
             rpm-build git desktop-file-utils findutils
 

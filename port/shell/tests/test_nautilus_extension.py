@@ -111,7 +111,8 @@ class TestMenuConstruction:
         calls = []
 
         def counting_run(*args, **kwargs):
-            calls.append(args)
+            if "rev-parse" in args[0]:
+                calls.append(args)
             return real_run(*args, **kwargs)
 
         monkeypatch.setattr(subprocess, "run", counting_run)

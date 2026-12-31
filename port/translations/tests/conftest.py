@@ -91,6 +91,21 @@ def po2ts():
 
 
 @pytest.fixture(scope="session")
+def po2shell():
+    import po2shell
+
+    return po2shell
+
+
+@pytest.fixture(scope="session")
+def msgfmt():
+    path = shutil.which("msgfmt")
+    if path is None:
+        pytest.skip("msgfmt not found (Debian/Ubuntu: apt install gettext)")
+    return path
+
+
+@pytest.fixture(scope="session")
 def ts_files():
     """The committed .ts catalogs (read-only; tests copy them before writing)."""
     files = {}

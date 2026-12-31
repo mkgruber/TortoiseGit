@@ -96,6 +96,10 @@ tgit_find_lrelease() {
     return 1
 }
 
+tgit_find_msgfmt() {
+    command -v msgfmt 2>/dev/null
+}
+
 # --- build one of the port's CMake component projects ------------------------
 # $1: build dir name (under $TGIT_PKG_WORKDIR), $2: component directory name
 # (under port/), $3...: extra CMake defines (the component's tests are always
@@ -117,7 +121,7 @@ tgit_build_component() {
 # $1: staging root (DESTDIR).  Produces the complete install layout of the
 # port under $1/usr: the tortoisegit app (port/app), the tgit CLI plus
 # libtgitcore (port/core), the satellite tools (port/{udiff,idiff,blame,merge}),
-# the status cache daemon + CLI (port/cache), the .qm translation artifacts
+# the status cache daemon + CLI (port/cache), the .qm/.mo translation artifacts
 # (port/translations, section B2 install convention), and the shell
 # integration (port/shell + port/packaging via install.sh --system, i.e.
 # exactly the layout the tested user-level installer produces).
@@ -148,28 +152,33 @@ tgit_build_and_stage() {
     # pruned below -- so the package carries the two binaries.
     tgit_build_component build-cache cache -DTGITCACHE_BUILD_TESTS=OFF || return 1
 
-    # port/translations: lrelease compiles ts/tortoisegit_<lang>.qm and the
-    # CMake logic copies Qt's own qtbase_<lang>.qm next to it when the build
-    # distro provides them (section B2 artifact contract).  Pass the lrelease
-    # we found (empty -> the project searches its own paths; a missing tool
-    # fails the artifact check below with a clear message).
-    printf '== Building port/translations (lrelease .qm artifacts)\n'
+    # port/translations: lrelease compiles the app QM catalogs and
+    # po2shell/msgfmt compiles the shell MO catalogs. CMake also copies Qt's
+    # own qtbase_<lang>.qm when the build distro provides them (section B2).
+    # Missing tools fail the artifact checks below with a clear message.
+    printf '== Building port/translations (lrelease .qm + msgfmt .mo artifacts)\n'
     lrelease_bin=''
     if lrelease_bin=$(tgit_find_lrelease); then
         printf '   using lrelease: %s\n' "$lrelease_bin"
     else
         printf '   lrelease not found by the packaging scripts; letting CMake search\n'
     fi
+    msgfmt_bin=$(tgit_find_msgfmt) \
+        || tgit_die "msgfmt not found (Debian/Ubuntu: gettext; Fedora: gettext)"
+    printf '   using msgfmt: %s\n' "$msgfmt_bin"
     cmake -S "$SRC_DIR/port/translations" -B "$TGIT_PKG_WORKDIR/build-translations" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr \
-        -DTORTOISEGIT_LRELEASE="$lrelease_bin" || return 1
+        -DTORTOISEGIT_LRELEASE="$lrelease_bin" \
+        -DTORTOISEGIT_MSGFMT="$msgfmt_bin" || return 1
     cmake --build "$TGIT_PKG_WORKDIR/build-translations" --parallel "$TGIT_PKG_JOBS" || return 1
     [ -r "$TGIT_LANGUAGES_FILE" ] || tgit_die "translation manifest missing: $TGIT_LANGUAGES_FILE"
     while IFS= read -r lang; do
         [ -n "$lang" ] || continue
         [ -s "$TGIT_PKG_WORKDIR/build-translations/qm/tortoisegit_$lang.qm" ] \
             || tgit_die "tortoisegit_$lang.qm was not built -- is lrelease installed? (Debian/Ubuntu: qt6-l10n-tools; Fedora: qt6-qttools)"
+        [ -s "$TGIT_PKG_WORKDIR/build-translations/shell-i18n/mo/$lang/LC_MESSAGES/tortoisegit-shell.mo" ] \
+            || tgit_die "tortoisegit-shell.mo was not built for $lang -- is msgfmt installed? (Debian/Ubuntu: gettext; Fedora: gettext)"
     done < "$TGIT_LANGUAGES_FILE"
 
     printf '== Staging into %s\n' "$staging"
@@ -225,7 +234,9 @@ tgit_build_and_stage() {
         "$staging/usr/bin/tgitcached" \
         "$staging/usr/bin/tortoisegit-menu.sh" \
         "$staging/usr/share/nautilus-python/extensions/tortoisegit_nautilus.py" \
+        "$staging/usr/share/nautilus-python/extensions/tortoisegit_i18n.py" \
         "$staging/usr/share/nemo-python/extensions/tortoisegit_nautilus.py" \
+        "$staging/usr/share/nemo-python/extensions/tortoisegit_i18n.py" \
         "$staging/usr/share/kio/servicemenus/org.tortoisegit.servicemenu.desktop" \
         "$staging/usr/share/dolphin/servicemenus/org.tortoisegit.servicemenu.desktop" \
         "$staging/usr/share/applications/tortoisegit.desktop" \
@@ -246,12 +257,17 @@ tgit_build_and_stage() {
     # Translations (section B2): every manifest language must be staged;
     # Qt's own qtbase copies are optional per distro and only counted here.
     app_qm=0
+    shell_mo=0
     while IFS= read -r lang; do
         [ -n "$lang" ] || continue
         [ -s "$staging/usr/share/tortoisegit/translations/tortoisegit_$lang.qm" ] \
             || tgit_die "staged translation missing: tortoisegit_$lang.qm"
+        [ -s "$staging/usr/share/tortoisegit/shell-i18n/$lang/LC_MESSAGES/tortoisegit-shell.mo" ] \
+            || tgit_die "staged shell translation missing for: $lang"
         app_qm=$((app_qm + 1))
+        shell_mo=$((shell_mo + 1))
     done < "$TGIT_LANGUAGES_FILE"
     qtbase_qm=$(find "$staging/usr/share/tortoisegit/translations" -type f -name 'qtbase_*.qm' -print 2>/dev/null | wc -l)
-    printf '   translations staged: %s app .qm + %s qtbase .qm copies\n' "$app_qm" "$qtbase_qm"
+    printf '   translations staged: %s app .qm + %s shell .mo + %s qtbase .qm copies\n' \
+        "$app_qm" "$shell_mo" "$qtbase_qm"
 }

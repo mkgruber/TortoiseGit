@@ -216,6 +216,12 @@ def load_extension(monkeypatch):
 # Fixtures
 # --------------------------------------------------------------------------
 
+@pytest.fixture(autouse=True)
+def hermetic_shell_i18n(monkeypatch, tmp_path):
+    monkeypatch.setenv("TORTOISEGIT_SHELL_I18N_DIR",
+                       str(tmp_path / "missing-shell-i18n"))
+
+
 @pytest.fixture
 def extension(monkeypatch):
     """The extension module imported against the stubbed Nautilus binding.

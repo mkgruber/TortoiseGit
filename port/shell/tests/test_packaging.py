@@ -31,7 +31,9 @@ EMBLEM_FILES = [
 
 USER_FILES = [
     "nautilus-python/extensions/tortoisegit_nautilus.py",
+    "nautilus-python/extensions/tortoisegit_i18n.py",
     "nemo-python/extensions/tortoisegit_nautilus.py",
+    "nemo-python/extensions/tortoisegit_i18n.py",
     "kio/servicemenus/org.tortoisegit.servicemenu.desktop",
     "dolphin/servicemenus/org.tortoisegit.servicemenu.desktop",
     "applications/tortoisegit.desktop",
@@ -136,6 +138,7 @@ class TestEmblemIcons:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(os.path.join(PACKAGING, rel), dst)
         for rel in ("nautilus/tortoisegit_nautilus.py",
+                    "nautilus/tortoisegit_i18n.py",
                     "servicemenus/org.tortoisegit.servicemenu.desktop",
                     "bin/tortoisegit-menu.sh"):
             dst = root / "shell" / rel
@@ -181,9 +184,22 @@ class TestTranslationManifest:
             assert any(line.strip() for line in handle)
 
         with open(os.path.join(PACKAGING, "scripts", "lib.sh"), encoding="utf-8") as handle:
-            assert 'done < "$TGIT_LANGUAGES_FILE"' in handle.read()
+            lib = handle.read()
+            assert 'done < "$TGIT_LANGUAGES_FILE"' in lib
+            assert "shell-i18n/$lang/LC_MESSAGES/tortoisegit-shell.mo" in lib
         with open(os.path.join(PACKAGING, "scripts", "smoke-test-installed.sh"), encoding="utf-8") as handle:
-            assert 'done < "$languages_file"' in handle.read()
+            smoke = handle.read()
+            assert 'done < "$languages_file"' in smoke
+            assert "shell_translations_dir/$lang/LC_MESSAGES/tortoisegit-shell.mo" in smoke
+
+
+class TestRpmTranslationFiles:
+    def test_spec_owns_shell_catalogs_and_runtime_modules(self):
+        spec = os.path.join(PACKAGING, "rpm", "tortoisegit.spec.in")
+        with open(spec, encoding="utf-8") as handle:
+            content = handle.read()
+        assert "%{_datadir}/tortoisegit/shell-i18n/*/LC_MESSAGES/tortoisegit-shell.mo" in content
+        assert content.count("extensions/tortoisegit_i18n.py") == 2
 
 
 class TestShellQuality:

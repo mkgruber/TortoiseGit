@@ -14,6 +14,7 @@ command for every action.
 from __future__ import annotations
 
 import configparser
+import json
 import os
 import re
 import shutil
@@ -120,6 +121,12 @@ class TestServicemenu:
         assert commands == \
             [EXPECTED_CLONE_COMMAND] + EXPECTED_COMMANDS
         assert labels == [EXPECTED_CLONE_LABEL] + EXPECTED_LABELS
+        labels_path = os.path.join(os.path.dirname(SERVICEMENU), "..",
+                                   "i18n", "labels.json")
+        with open(labels_path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        assert [(item["command"], item["label"])
+                for item in manifest["commands"]] == [module.CLONE_COMMAND] + list(module.COMMANDS)
 
         parser = read_ini(SERVICEMENU)
         actions = [a for a in parser["Desktop Entry"]["Actions"].split(";")
